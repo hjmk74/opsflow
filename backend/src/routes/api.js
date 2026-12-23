@@ -334,7 +334,7 @@ for (const [key, c] of Object.entries(tables)) {
           .status(404)
           .json({ success: false, message: "Record not found" });
       const [rows] = await db.query(
-        `SELECT * FROM ${c.table} WHERE id=?${key === "tasks" ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
+        `SELECT * FROM ${c.table} WHERE id=?${["tasks", "customers"].includes(key) ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
         [parseId(req)],
       );
       if (!rows[0])
