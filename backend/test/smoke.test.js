@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
+const root=process.cwd();
+test('application structure contains frontend, backend and database',()=>{for(const p of ['src/app.js','src/routes/auth.js','src/routes/api.js'])assert.ok(fs.existsSync(path.join(root,p)),`${p} exists`)});
+test('database schema includes core relational modules',()=>{const sql=fs.readFileSync(path.join(root,'../database/schema.sql'),'utf8');for(const table of ['users','roles','permissions','departments','employees','customers','tasks','task_comments','task_attachments','task_history','leave_requests','approval_history','notifications','activities','company_settings','password_reset_tokens','refresh_tokens'])assert.match(sql,new RegExp(`CREATE TABLE ${table}\\b`))});
+
+test('reports include all task statuses and department managers join employees',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/UNION ALL SELECT 'In Progress'/);
+  assert.match(api,/UNION ALL SELECT 'Completed'/);
+  assert.match(api,/LEFT JOIN employees manager ON manager\.id = d\.manager_id/);
+});
+
+test('customer and task deletion use explicit soft-delete behavior',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/key === "tasks" \|\| key === "customers"/);
+  assert.doesNotMatch(api,/\.catch\(async \(\) =>\s*db\.query\(`DELETE FROM/);
+});

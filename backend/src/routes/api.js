@@ -1,0 +1,905 @@
+import { Router } from "express";
+import db from "../config/db.js";
+import { allow } from "../middleware/auth.js";
+const r = Router();
+const tables = {
+  customers: {
+    table: "customers",
+    fields: [
+      "name",
+      "company_name",
+      "email",
+      "phone",
+      "address",
+      "customer_type",
+      "status",
+      "assigned_employee_id",
+      "notes",
+    ],
+    roles: ["admin", "manager"],
+  },
+  employees: {
+    table: "employees",
+    fields: [
+      "full_name",
+      "employee_code",
+      "email",
+      "phone",
+      "department_id",
+      "position",
+      "join_date",
+      "employment_status",
+      "user_id",
+    ],
+    roles: ["admin", "manager"],
+  },
+  departments: {
+    table: "departments",
+    fields: ["name", "description", "manager_id", "status"],
+    roles: ["admin"],
+  },
+  tasks: {
+    table: "tasks",
+    fields: [
+      "title",
+      "description",
+      "assigned_to",
+      "department_id",
+      "priority",
+      "status",
+      "start_date",
+      "due_date",
+    ],
+    roles: ["admin", "manager", "team_leader"],
+  },
+  requests: {
+    table: "leave_requests",
+    fields: ["type", "start_date", "end_date", "reason"],
+    roles: ["admin", "manager", "team_leader", "employee"],
+  },
+};
+const parseId = (req) => Number(req.params.id);
+const readRoles = {
+  customers: ["admin", "manager", "test_viewer"],
+  employees: ["admin", "manager", "team_leader", "employee", "test_viewer"],
+  departments: ["admin", "manager", "test_viewer"],
+  tasks: ["admin", "manager", "team_leader", "employee", "test_viewer"],
+  requests: ["admin", "manager", "team_leader", "employee", "test_viewer"],
+};
+async function canAccess(key, id, user) {
+  // Admins can access all active records, but deleted tasks stay unavailable.
+  if (user.role === "admin") {
+    if (key === "tasks") {
+      const [rows] = await db.query(
+        "SELECT id FROM tasks WHERE id=? AND COALESCE(is_deleted, 0)=0",
+        [id],
+      );
+      return rows.length > 0;
+    }
+    return true;
+  }
+  const queries = {
+    customers: [
+      "SELECT id FROM customers WHERE id=? AND assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)",
+      [id, user.department_id || 0],
+    ],
+    employees: [
+      "SELECT id FROM employees WHERE id=? AND department_id=?",
+      [id, user.department_id || 0],
+    ],
+    departments: [
+      "SELECT id FROM departments WHERE id=? AND id=?",
+      [id, user.department_id || 0],
+    ],
+    tasks:
+      user.role === "employee"
+        ? [
+            "SELECT id FROM tasks WHERE id=? AND assigned_to=? AND COALESCE(is_deleted, 0)=0",
+            [id, user.employee_id || 0],
+          ]
+        : [
+            "SELECT t.id FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to WHERE t.id=? AND COALESCE(t.department_id, e.department_id)=? AND COALESCE(t.is_deleted, 0)=0",
+            [id, user.department_id || 0],
+          ],
+    requests:
+      user.role === "employee"
+        ? [
+            "SELECT id FROM leave_requests WHERE id=? AND user_id=?",
+            [id, user.id],
+          ]
+        : [
+            "SELECT lr.id FROM leave_requests lr JOIN users u ON u.id=lr.user_id WHERE lr.id=? AND u.department_id=?",
+            [id, user.department_id || 0],
+          ],
+  };
+  const q = queries[key];
+  if (!q) return false;
+  const [rows] = await db.query(q[0], q[1]);
+  return rows.length > 0;
+}
+r.get("/dashboard", async (req, res, next) => {
+  try {
+    const u = req.user;
+    let where = "1=1",
+      args = [];
+    if (u.role !== "admin" && u.role !== "test_viewer") {
+      where = "department_id=?";
+      args = [u.department_id || 0];
+    }
+    const [[emp]] = await db.query(
+      `SELECT COUNT(*) total FROM employees WHERE ${u.role === "employee" ? "id=?" : where}`,
+      u.role === "employee" ? [u.employee_id || 0] : args,
+    );
+    const [[cust]] = await db.query(
+      `SELECT COUNT(*) total FROM customers WHERE ${["admin", "test_viewer"].includes(u.role) ? "1=1" : "assigned_employee_id=?"}`,
+      ["admin", "test_viewer"].includes(u.role) ? [] : [u.employee_id || 0],
+    );
+    const [[task]] = await db.query(
+      `SELECT COUNT(*) total, SUM(t.status='In Progress') progress, SUM(t.status='Completed') completed, SUM(t.status<>'Completed' AND t.due_date<CURDATE()) overdue FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to WHERE COALESCE(t.is_deleted, 0)=0 AND ${["admin", "test_viewer"].includes(u.role) ? "1=1" : u.role === "employee" ? "t.assigned_to=?" : "COALESCE(t.department_id, e.department_id)=?"}`,
+      ["admin", "test_viewer"].includes(u.role)
+        ? []
+        : [u.role === "employee" ? u.employee_id : u.department_id || 0],
+    );
+    const pendingSql =
+      ["admin", "test_viewer"].includes(u.role)
+        ? "SELECT COUNT(*) total FROM leave_requests WHERE status='Pending'"
+        : u.role === "employee"
+          ? "SELECT COUNT(*) total FROM leave_requests WHERE status='Pending' AND user_id=?"
+          : "SELECT COUNT(*) total FROM leave_requests lr JOIN users u ON u.id=lr.user_id WHERE lr.status='Pending' AND u.department_id=?";
+    const pendingArgs =
+      ["admin", "test_viewer"].includes(u.role)
+        ? []
+        : u.role === "employee"
+          ? [u.id]
+          : [u.department_id || 0];
+    const [[pending]] = await db.query(pendingSql, pendingArgs);
+    const [upcoming] = await db.query(
+      `SELECT t.id,t.title,t.status,t.due_date,e.full_name assignee_name FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to WHERE COALESCE(t.is_deleted, 0)=0 AND t.status<>'Completed' AND t.due_date>=CURDATE() AND ${["admin", "test_viewer"].includes(u.role) ? "1=1" : u.role === "employee" ? "t.assigned_to=?" : "COALESCE(t.department_id, e.department_id)=?"} ORDER BY t.due_date LIMIT 5`,
+      ["admin", "test_viewer"].includes(u.role)
+        ? []
+        : [u.role === "employee" ? u.employee_id : u.department_id || 0],
+    );
+    const [activities] =
+      ["admin", "test_viewer"].includes(u.role)
+        ? await db.query(
+            "SELECT a.id,a.description,a.action,a.created_at,u.name user_name FROM activities a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 5",
+          )
+        : u.role === "employee"
+          ? await db.query(
+              "SELECT a.id,a.description,a.action,a.created_at,u.name user_name FROM activities a LEFT JOIN users u ON u.id=a.user_id WHERE a.user_id=? ORDER BY a.created_at DESC LIMIT 5",
+              [u.id],
+            )
+          : await db.query(
+              "SELECT a.id,a.description,a.action,a.created_at,u.name user_name FROM activities a LEFT JOIN users u ON u.id=a.user_id WHERE u.department_id=? ORDER BY a.created_at DESC LIMIT 5",
+              [u.department_id || 0],
+            );
+    res.json({
+      success: true,
+      data: {
+        stats: {
+          employees: emp.total,
+          customers: cust.total,
+          activeTasks: task.total - (task.completed || 0),
+          myTasks: task.total,
+          inProgress: task.progress || 0,
+          completed: task.completed || 0,
+          overdue: task.overdue || 0,
+          pendingApprovals: pending.total,
+        },
+        upcoming,
+        activities,
+        weekly: [],
+        distribution: [
+          {
+            name: "To do",
+            value: Math.max(
+              0,
+              task.total - (task.progress || 0) - (task.completed || 0),
+            ),
+          },
+          { name: "In progress", value: task.progress || 0 },
+          { name: "Completed", value: task.completed || 0 },
+        ],
+      },
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+for (const [key, c] of Object.entries(tables)) {
+  const path = "/" + key;
+  r.get(path, async (req, res, next) => {
+    try {
+      if (!readRoles[key].includes(req.user.role))
+        return res.status(403).json({
+          success: false,
+          message: "You do not have permission to view these records",
+        });
+      let sql = `SELECT * FROM ${c.table}`,
+        args = [];
+      if (key === "employees")
+        sql =
+          "SELECT e.*,d.name department_name FROM employees e LEFT JOIN departments d ON d.id=e.department_id";
+      if (key === "customers")
+        sql =
+          "SELECT c.*,e.full_name assigned_employee_name FROM customers c LEFT JOIN employees e ON e.id=c.assigned_employee_id WHERE COALESCE(c.is_deleted, 0)=0";
+      if (key === "tasks")
+        sql =
+          "SELECT t.*,e.full_name assignee_name FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to WHERE COALESCE(t.is_deleted, 0)=0";
+      if (key === "requests")
+        sql =
+          "SELECT lr.*,u.name requester_name FROM leave_requests lr LEFT JOIN users u ON u.id=lr.user_id LEFT JOIN employees requester ON requester.user_id=u.id";
+      if (key === "departments") {
+        sql = `
+          SELECT
+            d.*,
+            manager.full_name AS manager_name,
+            (
+              SELECT COUNT(*)
+              FROM employees member
+              WHERE member.department_id = d.id
+            ) AS employee_count
+          FROM departments d
+          LEFT JOIN employees manager ON manager.id = d.manager_id
+        `;
+      }
+      let scoped = false;
+      if (req.user.role === "employee" && key === "tasks") {
+        sql += " AND t.assigned_to=?";
+        args.push(req.user.employee_id || 0);
+        scoped = true;
+      } else if (req.user.role === "employee" && key === "requests") {
+        sql += " WHERE lr.user_id=?";
+        args.push(req.user.id);
+        scoped = true;
+      } else if (req.user.role === "employee" && key === "employees") {
+        sql += " WHERE e.id=?";
+        args.push(req.user.employee_id || 0);
+        scoped = true;
+      } else if (req.user.role === "employee" && key === "departments") {
+        sql += " WHERE d.id=?";
+        args.push(req.user.department_id || 0);
+        scoped = true;
+      } else if (req.user.role === "employee" && key === "customers") {
+        sql += " WHERE c.assigned_employee_id=?";
+        args.push(req.user.employee_id || 0);
+        scoped = true;
+      } else if (
+        ["manager", "team_leader"].includes(req.user.role) &&
+        ["employees", "tasks"].includes(key)
+      ) {
+        sql += `${key === "tasks" ? " AND COALESCE(t.department_id, e.department_id)" : " WHERE e.department_id"}=?`;
+        args.push(req.user.department_id || 0);
+        scoped = true;
+      } else if (
+        ["manager", "team_leader"].includes(req.user.role) &&
+        key === "requests"
+      ) {
+        sql += " WHERE requester.department_id=?";
+        args.push(req.user.department_id || 0);
+        scoped = true;
+      } else if (req.user.role === "manager" && key === "customers") {
+        // The customers base query already contains a WHERE clause for soft-deleted rows.
+        // Append the manager's department scope with AND, never a second WHERE.
+        sql +=
+          " AND c.assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)";
+        args.push(req.user.department_id || 0);
+        scoped = true;
+      }
+      if (req.query.search) {
+        sql +=
+          (sql.toUpperCase().includes(" WHERE ") ? " AND" : " WHERE") +
+          ` CAST(${key === "employees" ? "e.full_name" : key === "tasks" ? "t.title" : key === "customers" ? "c.name" : key === "departments" ? "d.name" : key === "requests" ? "lr.type" : "id"} AS CHAR) LIKE ?`;
+        args.push(`%${req.query.search}%`);
+      }
+      // Keep active/high-priority work at the top and completed work at the bottom.
+      // Priority ordering is applied only to the tasks module.
+      if (key === "tasks") {
+        sql += ` ORDER BY
+          CASE WHEN t.status = 'Completed' THEN 1 ELSE 0 END ASC,
+          CASE t.priority
+            WHEN 'High' THEN 1
+            WHEN 'Urgent' THEN 1
+            WHEN 'Medium' THEN 2
+            WHEN 'Low' THEN 3
+            ELSE 4
+          END ASC,
+          t.due_date IS NULL ASC,
+          t.due_date ASC,
+          t.id DESC LIMIT 100`;
+      } else {
+        sql += ` ORDER BY ${key === "employees" ? "e.id" : key === "customers" ? "c.id" : key === "requests" ? "lr.id" : key === "departments" ? "d.id" : "id"} DESC LIMIT 100`;
+      }
+      const [rows] = await db.query(sql, args);
+
+      res.json({ success: true, data: rows });
+    } catch (e) {
+      next(e);
+    }
+  });
+  r.get(path + "/:id", async (req, res, next) => {
+    try {
+      if (!(await canAccess(key, parseId(req), req.user)))
+        return res
+          .status(404)
+          .json({ success: false, message: "Record not found" });
+      const [rows] = await db.query(
+        `SELECT * FROM ${c.table} WHERE id=?${key === "tasks" ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
+        [parseId(req)],
+      );
+      if (!rows[0])
+        return res
+          .status(404)
+          .json({ success: false, message: "Record not found" });
+      res.json({ success: true, data: rows[0] });
+    } catch (e) {
+      next(e);
+    }
+  });
+  r.post(path, allow(...c.roles), async (req, res, next) => {
+    try {
+      if (
+        key === "employees" &&
+        req.body?.department_id !== undefined &&
+        req.body.department_id !== null &&
+        req.body.department_id !== ""
+      ) {
+        const [departments] = await db.query(
+          "SELECT id FROM departments WHERE id=?",
+          [req.body.department_id],
+        );
+        if (!departments.length)
+          return res.status(400).json({
+            success: false,
+            message:
+              "Selected department does not exist. Please choose a valid department.",
+          });
+        if (
+          req.user.role === "manager" &&
+          Number(req.body.department_id) !== Number(req.user.department_id)
+        )
+          return res.status(403).json({
+            success: false,
+            message: "You can only add employees to your department.",
+          });
+      }
+      let fields = c.fields.filter((f) => req.body?.[f] !== undefined);
+      let vals = fields.map((f) => req.body[f]);
+      if (key === "customers" && req.user.role === "manager") {
+        let managerEmployeeId = req.user.employee_id || null;
+        if (!managerEmployeeId) {
+          const [linkedEmployees] = await db.query(
+            "SELECT id FROM employees WHERE user_id=? LIMIT 1",
+            [req.user.id],
+          );
+          managerEmployeeId = linkedEmployees[0]?.id || null;
+        }
+        if (!managerEmployeeId)
+          return res.status(400).json({
+            success: false,
+            message: "This manager account is not linked to an employee record.",
+          });
+        const [managerEmployee] = await db.query(
+          "SELECT id, department_id FROM employees WHERE id=?",
+          [managerEmployeeId],
+        );
+        if (
+          !managerEmployee[0] ||
+          Number(managerEmployee[0].department_id) !== Number(req.user.department_id)
+        )
+          return res.status(403).json({
+            success: false,
+            message: "Your employee profile is not assigned to your department.",
+          });
+        const assignmentIndex = fields.indexOf("assigned_employee_id");
+        if (assignmentIndex >= 0) {
+          vals[assignmentIndex] = managerEmployeeId;
+        } else {
+          fields.push("assigned_employee_id");
+          vals.push(managerEmployeeId);
+        }
+      }
+      if (key === "tasks") {
+        let departmentId =
+          req.user.role === "admin"
+            ? req.body.department_id || null
+            : req.user.department_id || null;
+        if (req.body.assigned_to) {
+          const [assignees] = await db.query(
+            "SELECT id,department_id FROM employees WHERE id=?",
+            [req.body.assigned_to],
+          );
+          if (!assignees[0])
+            return res.status(400).json({
+              success: false,
+              message: "Selected employee does not exist.",
+            });
+          if (
+            req.user.role !== "admin" &&
+            Number(assignees[0].department_id) !==
+              Number(req.user.department_id)
+          )
+            return res.status(403).json({
+              success: false,
+              message: "You can only assign tasks within your department.",
+            });
+          // A task assigned to an employee/leader must inherit that person's
+          // department so it appears in the correct team and dashboard views.
+          departmentId = assignees[0].department_id;
+        }
+        fields = fields.filter((f) => f !== "department_id");
+        vals = fields.map((f) => req.body[f]);
+        fields.push("department_id", "created_by");
+        vals.push(departmentId, req.user.id);
+      }
+      if (key === "requests") {
+        const { type, start_date, end_date, reason } = req.body || {};
+        if (
+          !type ||
+          !start_date ||
+          !end_date ||
+          new Date(end_date) < new Date(start_date)
+        )
+          return res.status(400).json({
+            success: false,
+            message: "Provide a valid request type and date range",
+          });
+        fields = ["user_id", "type", "start_date", "end_date", "reason"];
+        vals = [req.user.id, type, start_date, end_date, reason || null];
+      }
+      if (!fields.length)
+        return res
+          .status(400)
+          .json({ success: false, message: "No valid fields supplied" });
+      const [result] = await db.query(
+        `INSERT INTO ${c.table} (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`,
+        vals,
+      );
+      await db.query(
+        "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+        [req.user.id, "created", key, result.insertId, `${key} record created`],
+      );
+      if (key === "requests") {
+        const [reviewers] = await db.query(
+          "SELECT id FROM users WHERE role IN ('admin','manager','team_leader') AND department_id <=> ?",
+          [req.user.department_id],
+        );
+        for (const reviewer of reviewers)
+          await db.query(
+            "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
+            [
+              reviewer.id,
+              "New request submitted",
+              `${req.user.name} submitted a ${req.body.type} request.`,
+            ],
+          );
+      }
+      res.status(201).json({ success: true, data: { id: result.insertId } });
+    } catch (e) {
+      next(e);
+    }
+  });
+  r.put(
+    path + "/:id",
+    allow(
+      ...(key === "requests" ? ["admin", "manager", "team_leader"] : c.roles),
+    ),
+    async (req, res, next) => {
+      try {
+        if (!(await canAccess(key, parseId(req), req.user)))
+          return res
+            .status(404)
+            .json({ success: false, message: "Record not found" });
+        let fields = c.fields.filter((f) => req.body?.[f] !== undefined);
+        if (key === "tasks" && req.user.role === "team_leader")
+          fields = fields.filter(
+            (f) => f !== "department_id" && f !== "created_by",
+          );
+        if (
+          key === "employees" &&
+          req.user.role === "manager" &&
+          fields.includes("department_id") &&
+          Number(req.body.department_id) !== Number(req.user.department_id)
+        )
+          return res.status(403).json({
+            success: false,
+            message: "You can only manage employees in your department.",
+          });
+        if (key === "tasks" && req.body.assigned_to) {
+          const [assignees] = await db.query(
+            "SELECT id,department_id FROM employees WHERE id=?",
+            [req.body.assigned_to],
+          );
+          if (!assignees[0])
+            return res.status(400).json({
+              success: false,
+              message: "Selected employee does not exist.",
+            });
+          if (
+            req.user.role !== "admin" &&
+            Number(assignees[0].department_id) !==
+              Number(req.user.department_id)
+          )
+            return res.status(403).json({
+              success: false,
+              message: "You can only assign tasks within your department.",
+            });
+          if (req.user.role === "admin" || req.user.role === "manager") {
+            const departmentFieldIndex = fields.indexOf("department_id");
+            if (departmentFieldIndex >= 0) {
+              req.body.department_id = assignees[0].department_id;
+            } else {
+              fields.push("department_id");
+              req.body.department_id = assignees[0].department_id;
+            }
+          }
+        }
+        if (!fields.length)
+          return res
+            .status(400)
+            .json({ success: false, message: "No valid fields supplied" });
+        const [result] = await db.query(
+          `UPDATE ${c.table} SET ${fields.map((f) => `${f}=?`).join(",")} WHERE id=?${key === "tasks" ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
+          [...fields.map((f) => req.body[f]), parseId(req)],
+        );
+        if (!result.affectedRows)
+          return res
+            .status(404)
+            .json({ success: false, message: "Record not found" });
+        res.json({ success: true, message: "Updated" });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+  r.delete(
+    path + "/:id",
+    allow(
+      ...(key === "requests" ? ["admin", "manager", "team_leader"] : c.roles),
+    ),
+    async (req, res, next) => {
+      try {
+        if (!(await canAccess(key, parseId(req), req.user)))
+          return res
+            .status(404)
+            .json({ success: false, message: "Record not found" });
+        // Tasks use soft delete only. Do not fall back to a physical DELETE:
+        // that could hide schema/DB errors and permanently remove audit data.
+        let result;
+        if (key === "tasks" || key === "customers") {
+          [result] = await db.query(
+            `UPDATE ${c.table} SET is_deleted=1 WHERE id=? AND COALESCE(is_deleted, 0)=0`,
+            [parseId(req)],
+          );
+        } else {
+          [result] = await db.query(`DELETE FROM ${c.table} WHERE id=?`, [
+            parseId(req),
+          ]);
+        }
+        await db.query(
+          "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+          [req.user.id, "deleted", key, parseId(req), `${key} record deleted`],
+        );
+        if (!result.affectedRows)
+          return res
+            .status(404)
+            .json({ success: false, message: "Record not found" });
+        res.json({ success: true, message: "Deleted" });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+}
+r.patch("/tasks/:id/status", async (req, res, next) => {
+  try {
+    if (!(await canAccess("tasks", parseId(req), req.user)))
+      return res
+        .status(404)
+        .json({ success: false, message: "Task not found" });
+    const { status } = req.body;
+    if (!["To Do", "In Progress", "Completed"].includes(status))
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid task status" });
+    const [result] = await db.query(
+      "UPDATE tasks SET status=? WHERE id=? AND COALESCE(is_deleted, 0)=0",
+      [status, parseId(req)],
+    );
+    if (!result.affectedRows)
+      return res
+        .status(404)
+        .json({ success: false, message: "Task not found" });
+    res.json({ success: true, message: "Task status updated" });
+  } catch (e) {
+    next(e);
+  }
+});
+r.get("/reports/tasks", allow("admin", "manager"), async (req, res, next) => {
+  try {
+    // Return every supported status, even when its count is zero. This keeps
+    // the report stable and prevents categories from disappearing from UI.
+    const statusBuckets = `
+      SELECT 'To Do' AS status, 1 AS sort_order
+      UNION ALL SELECT 'In Progress', 2
+      UNION ALL SELECT 'Completed', 3
+    `;
+    const query = `
+      SELECT statuses.status, COUNT(tasks.id) AS total
+      FROM (${statusBuckets}) AS statuses
+      LEFT JOIN tasks
+        ON tasks.status = statuses.status
+        AND COALESCE(tasks.is_deleted, 0) = 0
+        ${req.user.role === "admin" ? "" : "AND tasks.department_id = ?"}
+      GROUP BY statuses.status, statuses.sort_order
+      ORDER BY statuses.sort_order
+    `;
+    const [rows] = await db.query(
+      query,
+      req.user.role === "admin" ? [] : [req.user.department_id || 0],
+    );
+    res.json({ success: true, data: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+r.get("/activities", allow("admin", "manager"), async (req, res, next) => {
+  try {
+    const [rows] =
+      req.user.role === "admin"
+        ? await db.query(
+            "SELECT a.*,u.name user_name FROM activities a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 100",
+          )
+        : await db.query(
+            "SELECT a.*,u.name user_name FROM activities a LEFT JOIN users u ON u.id=a.user_id WHERE u.department_id=? ORDER BY a.created_at DESC LIMIT 100",
+            [req.user.department_id || 0],
+          );
+    res.json({ success: true, data: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+r.get("/notifications", async (req, res, next) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
+      [req.user.id],
+    );
+    res.json({ success: true, data: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+r.patch("/notifications/:id/read", async (req, res, next) => {
+  try {
+    await db.query(
+      "UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?",
+      [parseId(req), req.user.id],
+    );
+    res.json({ success: true });
+  } catch (e) {
+    next(e);
+  }
+});
+r.patch("/notifications/read-all", async (req, res, next) => {
+  try {
+    await db.query("UPDATE notifications SET is_read=1 WHERE user_id=?", [
+      req.user.id,
+    ]);
+    res.json({ success: true });
+  } catch (e) {
+    next(e);
+  }
+});
+r.patch(
+  "/requests/:id/approve",
+  allow("admin", "manager", "team_leader"),
+  async (req, res, next) => {
+    try {
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [rows] = await conn.query(
+          "SELECT * FROM leave_requests WHERE id=? AND status='Pending' FOR UPDATE",
+          [parseId(req)],
+        );
+        if (!rows[0])
+          throw Object.assign(new Error("Pending request not found"), {
+            status: 404,
+          });
+        if (rows[0].user_id === req.user.id)
+          throw Object.assign(
+            new Error("You cannot approve your own request"),
+            { status: 403 },
+          );
+        if (req.user.role !== "admin") {
+          const [[owner]] = await conn.query(
+            "SELECT department_id FROM users WHERE id=?",
+            [rows[0].user_id],
+          );
+          if (!owner || owner.department_id !== req.user.department_id)
+            throw Object.assign(
+              new Error("Request is outside your department scope"),
+              { status: 403 },
+            );
+        }
+        await conn.query(
+          "UPDATE leave_requests SET status='Approved',reviewer_id=?,reviewer_comment=? WHERE id=?",
+          [req.user.id, req.body.comment || null, parseId(req)],
+        );
+        await conn.query(
+          "INSERT INTO approval_history(request_id,reviewer_id,decision,comment) VALUES(?,?,?,?)",
+          [parseId(req), req.user.id, "Approved", req.body.comment || null],
+        );
+        await conn.query(
+          "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
+          [
+            rows[0].user_id,
+            "Request approved",
+            "Your request has been approved.",
+          ],
+        );
+        await conn.commit();
+        res.json({ success: true });
+      } catch (e) {
+        await conn.rollback();
+        throw e;
+      } finally {
+        conn.release();
+      }
+    } catch (e) {
+      next(e);
+    }
+  },
+);
+r.patch(
+  "/requests/:id/reject",
+  allow("admin", "manager", "team_leader"),
+  async (req, res, next) => {
+    try {
+      if (!req.body.reason)
+        return res
+          .status(400)
+          .json({ success: false, message: "A rejection reason is required" });
+      const [requestRows] = await db.query(
+        "SELECT * FROM leave_requests WHERE id=? AND status='Pending'",
+        [parseId(req)],
+      );
+      if (!requestRows[0])
+        return res
+          .status(404)
+          .json({ success: false, message: "Pending request not found" });
+      if (requestRows[0].user_id === req.user.id)
+        return res.status(403).json({
+          success: false,
+          message: "You cannot reject your own request",
+        });
+      if (req.user.role !== "admin") {
+        const [[owner]] = await db.query(
+          "SELECT department_id FROM users WHERE id=?",
+          [requestRows[0].user_id],
+        );
+        if (!owner || owner.department_id !== req.user.department_id)
+          return res.status(403).json({
+            success: false,
+            message: "Request is outside your department scope",
+          });
+      }
+      await db.query(
+        "UPDATE leave_requests SET status='Rejected',reviewer_id=?,reviewer_comment=? WHERE id=? AND status='Pending'",
+        [req.user.id, req.body.reason, parseId(req)],
+      );
+      await db.query(
+        "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
+        [
+          requestRows[0].user_id,
+          "Request rejected",
+          `Your request was rejected: ${req.body.reason}`,
+        ],
+      );
+      await db.query(
+        "INSERT INTO approval_history(request_id,reviewer_id,decision,comment) VALUES(?,?,?,?)",
+        [parseId(req), req.user.id, "Rejected", req.body.reason],
+      );
+      res.json({ success: true });
+    } catch (e) {
+      next(e);
+    }
+  },
+);
+const allowedSettingKeys = new Set([
+  "company_name", "company_email", "company_phone", "company_address", "company_website",
+  "language", "timezone", "currency", "date_format",
+  "notify_task_assigned", "notify_task_overdue", "notify_request_updates", "notify_system_updates",
+  "password_min_length", "require_uppercase", "require_number", "session_timeout",
+  "default_task_view", "items_per_page",
+]);
+
+r.get("/settings", allow("admin"), async (req, res, next) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT setting_key, setting_value FROM company_settings ORDER BY setting_key",
+    );
+    const data = Object.fromEntries(rows.map(({ setting_key, setting_value }) => [setting_key, setting_value]));
+    res.json({ success: true, data });
+  } catch (e) {
+    next(e);
+  }
+});
+
+r.put("/settings", allow("admin"), async (req, res, next) => {
+  try {
+    const input = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const entries = Object.entries(input).filter(([key]) => allowedSettingKeys.has(key));
+    if (!entries.length) {
+      return res.status(400).json({ success: false, message: "No valid settings were provided." });
+    }
+
+    const booleanKeys = new Set([
+      "notify_task_assigned", "notify_task_overdue", "notify_request_updates", "notify_system_updates",
+      "require_uppercase", "require_number",
+    ]);
+    const numericRules = {
+      password_min_length: [8, 64],
+      session_timeout: [15, 480],
+      items_per_page: [10, 100],
+    };
+    const normalized = [];
+    for (const [key, rawValue] of entries) {
+      if (rawValue === null || rawValue === undefined || typeof rawValue === "object") {
+        return res.status(400).json({ success: false, message: `Invalid value for ${key}.` });
+      }
+      let value = String(rawValue).trim();
+      if (value.length > 2000) {
+        return res.status(400).json({ success: false, message: `${key} is too long.` });
+      }
+      if (booleanKeys.has(key)) {
+        if (!["0", "1", "true", "false"].includes(value.toLowerCase())) {
+          return res.status(400).json({ success: false, message: `Invalid value for ${key}.` });
+        }
+        value = ["1", "true"].includes(value.toLowerCase()) ? "1" : "0";
+      }
+      if (numericRules[key]) {
+        const number = Number(value);
+        const [min, max] = numericRules[key];
+        if (!Number.isInteger(number) || number < min || number > max) {
+          return res.status(400).json({ success: false, message: `${key} must be between ${min} and ${max}.` });
+        }
+        value = String(number);
+      }
+      normalized.push([key, value]);
+    }
+
+    const connection = await db.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const [key, value] of normalized) {
+        await connection.query(
+          "INSERT INTO company_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",
+          [key, value],
+        );
+      }
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+
+    res.json({ success: true, message: "Settings saved successfully." });
+  } catch (e) {
+    next(e);
+  }
+});
+r.get("/users", allow("admin"), async (req, res, next) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT id,name,email,role,department_id,is_active,created_at FROM users ORDER BY id",
+    );
+    res.json({ success: true, data: rows });
+  } catch (e) {
+    next(e);
+  }
+});
+export default r;

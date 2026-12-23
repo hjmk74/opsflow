@@ -1,0 +1,1 @@
+import 'dotenv/config';import app from './app.js';import db from './config/db.js';const port=process.env.PORT||5000;try{await db.query('SELECT 1');console.log('MySQL connected')}catch(e){console.error('MySQL connection failed:',e.message);process.exit(1)}app.listen(port,()=>console.log(`OpsFlow API running on http://localhost:${port}`));
