@@ -81,7 +81,7 @@ async function canAccess(key, id, user) {
   }
   const queries = {
     customers: [
-      "SELECT id FROM customers WHERE id=? AND assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)",
+      "SELECT id FROM customers WHERE id=? AND COALESCE(is_deleted, 0)=0 AND assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)",
       [id, user.department_id || 0],
     ],
     employees: [
@@ -321,6 +321,14 @@ for (const [key, c] of Object.entries(tables)) {
   });
   r.get(path + "/:id", async (req, res, next) => {
     try {
+      // Enforce the same module-level read policy as the collection endpoint.
+      // Record ownership checks alone must not grant access to a hidden module.
+      if (!readRoles[key].includes(req.user.role)) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have permission to view these records",
+        });
+      }
       if (!(await canAccess(key, parseId(req), req.user)))
         return res
           .status(404)
