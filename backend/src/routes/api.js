@@ -1032,4 +1032,85 @@ r.get("/users", allow("admin"), async (req, res, next) => {
     next(e);
   }
 });
+
+const validTaskId = (req) => Number.isSafeInteger(parseId(req)) && parseId(req) > 0;
+
+r.get("/tasks/:id/comments", allow("admin", "manager", "team_leader", "employee", "test_viewer"), async (req, res, next) => {
+  try {
+    if (!validTaskId(req)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID." });
+    }
+    if (!(await canAccess("tasks", parseId(req), req.user))) {
+      return res.status(404).json({ success: false, message: "Task not found." });
+    }
+    const [rows] = await db.query(
+      `SELECT c.id,c.task_id,c.user_id,c.comment,c.created_at,u.name AS user_name
+       FROM task_comments c
+       JOIN users u ON u.id=c.user_id
+       WHERE c.task_id=?
+       ORDER BY c.created_at ASC,c.id ASC
+       LIMIT 200`,
+      [parseId(req)],
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+r.post("/tasks/:id/comments", allow("admin", "manager", "team_leader", "employee"), async (req, res, next) => {
+  try {
+    if (!validTaskId(req)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID." });
+    }
+    if (!(await canAccess("tasks", parseId(req), req.user))) {
+      return res.status(404).json({ success: false, message: "Task not found." });
+    }
+    const comment = typeof req.body?.comment === "string" ? req.body.comment.trim() : "";
+    if (!comment || comment.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "Comment must contain between 1 and 5000 characters.",
+      });
+    }
+    const [result] = await db.query(
+      "INSERT INTO task_comments(task_id,user_id,comment) VALUES(?,?,?)",
+      [parseId(req), req.user.id, comment],
+    );
+    const [rows] = await db.query(
+      `SELECT c.id,c.task_id,c.user_id,c.comment,c.created_at,u.name AS user_name
+       FROM task_comments c
+       JOIN users u ON u.id=c.user_id
+       WHERE c.id=? LIMIT 1`,
+      [result.insertId],
+    );
+    return res.status(201).json({ success: true, data: rows[0] });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+r.get("/tasks/:id/history", allow("admin", "manager", "team_leader", "employee", "test_viewer"), async (req, res, next) => {
+  try {
+    if (!validTaskId(req)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID." });
+    }
+    if (!(await canAccess("tasks", parseId(req), req.user))) {
+      return res.status(404).json({ success: false, message: "Task not found." });
+    }
+    const [rows] = await db.query(
+      `SELECT h.id,h.task_id,h.user_id,h.field_name,h.old_value,h.new_value,h.created_at,u.name AS user_name
+       FROM task_history h
+       JOIN users u ON u.id=h.user_id
+       WHERE h.task_id=?
+       ORDER BY h.created_at DESC,h.id DESC
+       LIMIT 200`,
+      [parseId(req)],
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 export default r;
