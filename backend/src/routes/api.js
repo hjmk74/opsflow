@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { createReadStream } from "node:fs";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -1132,6 +1132,7 @@ r.get("/tasks/:id/history", allow("admin", "manager", "team_leader", "employee",
 r.post(
   "/tasks/:id/attachments",
   allow("admin", "manager", "team_leader", "employee"),
+  express.raw({ type: Object.keys(attachmentTypes), limit: "10mb" }),
   async (req, res, next) => {
     let storedPath;
     try {
