@@ -105,3 +105,16 @@ test('task status changes are recorded atomically in task history and activities
   assert.match(api,/Task status changed from/);
   assert.match(api,/await connection\.commit\(\)/);
 });
+
+
+test('task comments and history endpoints enforce task access and validate comment input',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/r\.get\("\/tasks\/:id\/comments"/);
+  assert.match(api,/r\.post\("\/tasks\/:id\/comments"/);
+  assert.match(api,/r\.get\("\/tasks\/:id\/history"/);
+  assert.match(api,/validTaskId\(req\)/);
+  assert.match(api,/canAccess\("tasks", parseId\(req\), req\.user\)/);
+  assert.match(api,/comment\.length > 5000/);
+  assert.match(api,/INSERT INTO task_comments\(task_id,user_id,comment\)/);
+  assert.match(api,/FROM task_history h/);
+});
