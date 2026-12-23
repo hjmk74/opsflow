@@ -132,7 +132,7 @@ r.get("/dashboard", async (req, res, next) => {
       u.role === "employee" ? [u.employee_id || 0] : args,
     );
     const [[cust]] = await db.query(
-      `SELECT COUNT(*) total FROM customers WHERE ${["admin", "test_viewer"].includes(u.role) ? "1=1" : "assigned_employee_id=?"}`,
+      `SELECT COUNT(*) total FROM customers WHERE COALESCE(is_deleted, 0)=0 AND ${["admin", "test_viewer"].includes(u.role) ? "1=1" : "assigned_employee_id=?"}`,
       ["admin", "test_viewer"].includes(u.role) ? [] : [u.employee_id || 0],
     );
     const [[task]] = await db.query(
@@ -545,6 +545,27 @@ for (const [key, c] of Object.entries(tables)) {
             success: false,
             message: "You can only manage employees in your department.",
           });
+        if (key === "customers" && req.body.assigned_employee_id) {
+          const [assignees] = await db.query(
+            "SELECT id,department_id FROM employees WHERE id=?",
+            [req.body.assigned_employee_id],
+          );
+          if (!assignees[0]) {
+            return res.status(400).json({
+              success: false,
+              message: "Selected employee does not exist.",
+            });
+          }
+          if (
+            req.user.role === "manager" &&
+            Number(assignees[0].department_id) !== Number(req.user.department_id)
+          ) {
+            return res.status(403).json({
+              success: false,
+              message: "You can only assign customers within your department.",
+            });
+          }
+        }
         if (key === "tasks" && req.body.assigned_to) {
           const [assignees] = await db.query(
             "SELECT id,department_id FROM employees WHERE id=?",
@@ -579,7 +600,7 @@ for (const [key, c] of Object.entries(tables)) {
             .status(400)
             .json({ success: false, message: "No valid fields supplied" });
         const [result] = await db.query(
-          `UPDATE ${c.table} SET ${fields.map((f) => `${f}=?`).join(",")} WHERE id=?${key === "tasks" ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
+          `UPDATE ${c.table} SET ${fields.map((f) => `${f}=?`).join(",")} WHERE id=?${["tasks", "customers"].includes(key) ? " AND COALESCE(is_deleted, 0)=0" : ""}`,
           [...fields.map((f) => req.body[f]), parseId(req)],
         );
         if (!result.affectedRows)
