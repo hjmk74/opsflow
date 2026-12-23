@@ -38,3 +38,9 @@ test('refresh endpoint guards rollback when connection acquisition fails',()=>{
   assert.match(auth,/if \(connection\) \{/);
   assert.match(auth,/await connection\.rollback\(\)/);
 });
+
+
+test('employee customer list appends its owner filter to the existing soft-delete WHERE clause',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/key === "customers"\) \{\s*\/\/ The customers base query already filters soft-deleted rows\.\s*sql \+= " AND c\.assigned_employee_id=\?"/);
+});
