@@ -72,3 +72,9 @@ test('only admins may change task department directly',()=>{
   assert.match(api,/if \(key === "tasks" && req\.user\.role !== "admin"\) \{\s*\/\/ Department ownership is server-controlled\./);
   assert.match(api,/fields = fields\.filter\(\s*\(f\) => f !== "department_id" && f !== "created_by"/);
 });
+
+
+test('admin customer detail endpoint excludes soft-deleted records',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/\["tasks", "customers"\]\.includes\(key\) \? " AND COALESCE\(is_deleted, 0\)=0"/);
+});
