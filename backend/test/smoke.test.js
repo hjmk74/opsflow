@@ -118,3 +118,22 @@ test('task comments and history endpoints enforce task access and validate comme
   assert.match(api,/INSERT INTO task_comments\(task_id,user_id,comment\)/);
   assert.match(api,/FROM task_history h/);
 });
+
+
+test('task attachment routes require task access and validate private file uploads',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/express\.raw\(\{ type: Object\.keys\(attachmentTypes\), limit: "10mb" \}\)/);
+  assert.match(api,/MAX_ATTACHMENT_SIZE = 10 \* 1024 \* 1024/);
+  assert.match(api,/File content does not match its declared type/);
+  assert.match(api,/INSERT INTO task_attachments\(task_id,user_id,file_name,file_path,mime_type,file_size\)/);
+  assert.match(api,/r\.get\("\/tasks\/:id\/attachments"/);
+  assert.match(api,/r\.get\("\/tasks\/:id\/attachments\/:attachmentId"/);
+  assert.match(api,/r\.delete\(/);
+  assert.match(api,/path\.basename\(rows\[0\]\.file_path\)/);
+  assert.match(api,/canAccess\("tasks", taskId, req\.user\)/);
+});
+
+test('task attachment uploads are not exposed through static public middleware',()=>{
+  const app=fs.readFileSync(path.join(root,'src/app.js'),'utf8');
+  assert.doesNotMatch(app,/express\.static\([^)]*private_uploads/);
+});
