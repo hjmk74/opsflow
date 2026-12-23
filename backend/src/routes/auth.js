@@ -9,6 +9,7 @@ import {
   refreshTokenDays,
 } from '../utils/tokens.js';
 import { authenticate } from '../middleware/auth.js';
+import { loginSchema, profileSchema } from '../validators/auth.js';
 
 const r = Router();
 
@@ -30,15 +31,14 @@ const clearRefreshCookie = (res) => res.clearCookie('opsflow_refresh', cookieOpt
 
 r.post('/login', async (req, res, next) => {
   try {
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const password = req.body?.password;
-
-    if (!email || typeof password !== 'string' || !password) {
+    const parsed = loginSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required',
+        message: 'Provide a valid email and password.',
       });
     }
+    const { email, password } = parsed.data;
 
     const [rows] = await db.query(
       `SELECT u.id,u.name,u.email,u.password_hash,u.role,u.department_id,
@@ -223,17 +223,14 @@ r.patch('/me', authenticate, async (req, res, next) => {
       });
     }
 
-    const name = String(req.body?.name || '').trim();
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!name || !email) {
-      return res.status(400).json({ success: false, message: 'Name and email are required' });
-    }
-    if (name.length > 120 || email.length > 190 || email.indexOf('@') <= 0 || email.lastIndexOf('.') < email.indexOf('@') + 2 || /\s/.test(email)) {
+    const parsed = profileSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a valid name and email address',
+        message: 'Provide a valid name and email address.',
       });
     }
+    const { name, email } = parsed.data;
 
     const connection = await db.getConnection();
     try {
