@@ -598,7 +598,7 @@ for (const [key, c] of Object.entries(tables)) {
     },
   );
 }
-r.patch("/tasks/:id/status", async (req, res, next) => {
+r.patch("/tasks/:id/status", allow("admin", "manager", "team_leader", "employee"), async (req, res, next) => {
   try {
     if (!(await canAccess("tasks", parseId(req), req.user)))
       return res
