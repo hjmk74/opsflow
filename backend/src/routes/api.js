@@ -59,6 +59,11 @@ const tables = {
   },
 };
 const parseId = (req) => Number(req.params.id);
+const isValidDateOnly = (value) => {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 const readRoles = {
   customers: ["admin", "manager", "test_viewer"],
   employees: ["admin", "manager", "team_leader", "employee", "test_viewer"],
@@ -434,11 +439,13 @@ for (const [key, c] of Object.entries(tables)) {
       }
       if (key === "requests") {
         const { type, start_date, end_date, reason } = req.body || {};
+        const allowedRequestTypes = new Set(['Annual Leave', 'Sick Leave', 'Personal Leave', 'Work From Home', 'Other']);
         if (
-          !type ||
-          !start_date ||
-          !end_date ||
-          new Date(end_date) < new Date(start_date)
+          !allowedRequestTypes.has(type) ||
+          !isValidDateOnly(start_date) ||
+          !isValidDateOnly(end_date) ||
+          end_date < start_date ||
+          (reason != null && (typeof reason !== 'string' || reason.length > 2000))
         )
           return res.status(400).json({
             success: false,
@@ -717,7 +724,7 @@ r.patch(
             "SELECT department_id FROM users WHERE id=?",
             [rows[0].user_id],
           );
-          if (!owner || owner.department_id !== req.user.department_id)
+          if (!owner || Number(owner.department_id) !== Number(req.user.department_id))
             throw Object.assign(
               new Error("Request is outside your department scope"),
               { status: 403 },
@@ -756,57 +763,78 @@ r.patch(
   "/requests/:id/reject",
   allow("admin", "manager", "team_leader"),
   async (req, res, next) => {
+    let connection;
     try {
-      if (!req.body.reason)
-        return res
-          .status(400)
-          .json({ success: false, message: "A rejection reason is required" });
-      const [requestRows] = await db.query(
-        "SELECT * FROM leave_requests WHERE id=? AND status='Pending'",
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+      if (!reason || reason.length > 2000) {
+        return res.status(400).json({
+          success: false,
+          message: "A rejection reason between 1 and 2000 characters is required",
+        });
+      }
+
+      connection = await db.getConnection();
+      await connection.beginTransaction();
+
+      const [requestRows] = await connection.query(
+        "SELECT * FROM leave_requests WHERE id=? AND status='Pending' FOR UPDATE",
         [parseId(req)],
       );
-      if (!requestRows[0])
-        return res
-          .status(404)
-          .json({ success: false, message: "Pending request not found" });
-      if (requestRows[0].user_id === req.user.id)
-        return res.status(403).json({
-          success: false,
-          message: "You cannot reject your own request",
-        });
-      if (req.user.role !== "admin") {
-        const [[owner]] = await db.query(
-          "SELECT department_id FROM users WHERE id=?",
-          [requestRows[0].user_id],
-        );
-        if (!owner || owner.department_id !== req.user.department_id)
-          return res.status(403).json({
-            success: false,
-            message: "Request is outside your department scope",
-          });
+      if (!requestRows[0]) {
+        await connection.rollback();
+        return res.status(404).json({ success: false, message: "Pending request not found" });
       }
-      await db.query(
+
+      const request = requestRows[0];
+      if (Number(request.user_id) === Number(req.user.id)) {
+        await connection.rollback();
+        return res.status(403).json({ success: false, message: "You cannot reject your own request" });
+      }
+
+      if (req.user.role !== "admin") {
+        const [[owner]] = await connection.query(
+          "SELECT department_id FROM users WHERE id=?",
+          [request.user_id],
+        );
+        if (!owner || Number(owner.department_id) !== Number(req.user.department_id)) {
+          await connection.rollback();
+          return res.status(403).json({ success: false, message: "Request is outside your department scope" });
+        }
+      }
+
+      const [update] = await connection.query(
         "UPDATE leave_requests SET status='Rejected',reviewer_id=?,reviewer_comment=? WHERE id=? AND status='Pending'",
-        [req.user.id, req.body.reason, parseId(req)],
+        [req.user.id, reason, parseId(req)],
       );
-      await db.query(
-        "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
-        [
-          requestRows[0].user_id,
-          "Request rejected",
-          `Your request was rejected: ${req.body.reason}`,
-        ],
-      );
-      await db.query(
+      if (!update.affectedRows) {
+        await connection.rollback();
+        return res.status(409).json({ success: false, message: "Request has already been processed" });
+      }
+
+      await connection.query(
         "INSERT INTO approval_history(request_id,reviewer_id,decision,comment) VALUES(?,?,?,?)",
-        [parseId(req), req.user.id, "Rejected", req.body.reason],
+        [parseId(req), req.user.id, "Rejected", reason],
       );
-      res.json({ success: true });
-    } catch (e) {
-      next(e);
+      await connection.query(
+        "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
+        [request.user_id, "Request rejected", `Your request was rejected: ${reason}`],
+      );
+      await connection.query(
+        "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+        [req.user.id, "rejected", "requests", parseId(req), "Leave request rejected"],
+      );
+
+      await connection.commit();
+      return res.json({ success: true, message: "Request rejected" });
+    } catch (error) {
+      if (connection) await connection.rollback();
+      return next(error);
+    } finally {
+      connection?.release();
     }
   },
 );
+
 const allowedSettingKeys = new Set([
   "company_name", "company_email", "company_phone", "company_address", "company_website",
   "language", "timezone", "currency", "date_format",
