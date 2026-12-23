@@ -262,7 +262,8 @@ for (const [key, c] of Object.entries(tables)) {
         args.push(req.user.department_id || 0);
         scoped = true;
       } else if (req.user.role === "employee" && key === "customers") {
-        sql += " WHERE c.assigned_employee_id=?";
+        // The customers base query already filters soft-deleted rows.
+        sql += " AND c.assigned_employee_id=?";
         args.push(req.user.employee_id || 0);
         scoped = true;
       } else if (
