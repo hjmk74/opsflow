@@ -374,7 +374,22 @@ for (const [key, c] of Object.entries(tables)) {
           });
       }
       let fields = c.fields.filter((f) => req.body?.[f] !== undefined);
-      let vals = fields.map((f) => req.body[f]);
+      // Managers may create employee records only inside their own department
+      // and cannot attach an arbitrary existing login account to that record.
+      if (key === "employees" && req.user.role === "manager") {
+        fields = fields.filter((field) => field !== "user_id");
+        const departmentIndex = fields.indexOf("department_id");
+        if (departmentIndex >= 0) {
+          fields[departmentIndex] = "department_id";
+        } else {
+          fields.push("department_id");
+        }
+      }
+      let vals = fields.map((f) =>
+        key === "employees" && req.user.role === "manager" && f === "department_id"
+          ? req.user.department_id
+          : req.body[f],
+      );
       if (key === "customers" && req.user.role === "manager") {
         let managerEmployeeId = req.user.employee_id || null;
         if (!managerEmployeeId) {
@@ -509,6 +524,10 @@ for (const [key, c] of Object.entries(tables)) {
             .status(404)
             .json({ success: false, message: "Record not found" });
         let fields = c.fields.filter((f) => req.body?.[f] !== undefined);
+        // Only admins may change which login account is linked to an employee.
+        if (key === "employees" && req.user.role !== "admin") {
+          fields = fields.filter((field) => field !== "user_id");
+        }
         if (key === "tasks" && req.user.role === "team_leader")
           fields = fields.filter(
             (f) => f !== "department_id" && f !== "created_by",
@@ -738,7 +757,7 @@ r.patch(
           throw Object.assign(new Error("Pending request not found"), {
             status: 404,
           });
-        if (rows[0].user_id === req.user.id)
+        if (Number(rows[0].user_id) === Number(req.user.id))
           throw Object.assign(
             new Error("You cannot approve your own request"),
             { status: 403 },
