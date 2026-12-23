@@ -178,7 +178,16 @@ r.post('/refresh', async (req, res, next) => {
       data: { accessToken: accessToken(users[0]) },
     });
   } catch (error) {
-    await connection.rollback();
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        // Preserve the original failure; rollback errors are secondary.
+        console.error("Refresh transaction rollback failed", {
+          code: rollbackError.code || "ROLLBACK_FAILED",
+        });
+      }
+    }
     return next(error);
   } finally {
     connection?.release();
