@@ -20,7 +20,9 @@ app.use(cors({
   origin(origin, callback) {
     // Non-browser clients such as health checks may omit Origin.
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('Origin is not allowed by CORS'));
+    const error = new Error('Origin is not allowed by CORS');
+    error.status = 403;
+    return callback(error);
   },
   credentials: true,
 }));
