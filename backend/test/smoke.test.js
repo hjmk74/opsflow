@@ -51,3 +51,17 @@ test('detail endpoints enforce module read roles and customer soft-delete scope'
   assert.match(api,/if \(!readRoles\[key\]\.includes\(req\.user\.role\)\)/);
   assert.match(api,/SELECT id FROM customers WHERE id=\? AND COALESCE\(is_deleted, 0\)=0 AND assigned_employee_id IN/);
 });
+
+
+test('manager employee create is pinned to own department and cannot link arbitrary user accounts',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/key === "employees" && req\.user\.role === "manager"/);
+  assert.match(api,/fields = fields\.filter\(\(field\) => field !== "user_id"\)/);
+  assert.match(api,/req\.user\.department_id/);
+});
+
+test('non-admin employee updates cannot change linked login account',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/key === "employees" && req\.user\.role !== "admin"/);
+  assert.match(api,/Number\(rows\[0\]\.user_id\) === Number\(req\.user\.id\)/);
+});
