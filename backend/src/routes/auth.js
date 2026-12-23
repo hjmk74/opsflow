@@ -103,8 +103,9 @@ r.post('/refresh', async (req, res, next) => {
     return res.status(401).json({ success: false, message: 'Invalid or expired refresh session' });
   }
 
-  const connection = await db.getConnection();
+  let connection;
   try {
+    connection = await db.getConnection();
     await connection.beginTransaction();
 
     // Lock this user's refresh-token rows so two concurrent refreshes cannot
@@ -180,7 +181,7 @@ r.post('/refresh', async (req, res, next) => {
     await connection.rollback();
     return next(error);
   } finally {
-    connection.release();
+    connection?.release();
   }
 });
 
