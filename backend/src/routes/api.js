@@ -528,10 +528,13 @@ for (const [key, c] of Object.entries(tables)) {
         if (key === "employees" && req.user.role !== "admin") {
           fields = fields.filter((field) => field !== "user_id");
         }
-        if (key === "tasks" && req.user.role === "team_leader")
+        if (key === "tasks" && req.user.role !== "admin") {
+          // Department ownership is server-controlled. Managers and team
+          // leaders cannot move a task to another department by editing its ID.
           fields = fields.filter(
             (f) => f !== "department_id" && f !== "created_by",
           );
+        }
         if (
           key === "employees" &&
           req.user.role === "manager" &&
