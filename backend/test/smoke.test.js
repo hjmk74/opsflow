@@ -15,3 +15,13 @@ test('customer and task deletion use explicit soft-delete behavior',()=>{
   assert.match(api,/key === "tasks" \|\| key === "customers"/);
   assert.doesNotMatch(api,/\.catch\(async \(\) =>\s*db\.query\(`DELETE FROM/);
 });
+
+
+test('refresh token rotation and atomic leave rejection are present',()=>{
+  const auth=fs.readFileSync(path.join(root,'src/routes/auth.js'),'utf8');
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(auth,/UPDATE refresh_tokens SET revoked_at/);
+  assert.match(auth,/hashRefreshToken/);
+  assert.match(api,/SELECT \\* FROM leave_requests WHERE id=\\? AND status='Pending' FOR UPDATE/);
+  assert.match(api,/isValidDateOnly/);
+});
