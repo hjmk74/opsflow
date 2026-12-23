@@ -23,5 +23,5 @@ test('refresh token rotation and atomic leave rejection are present',()=>{
   assert.match(auth,/UPDATE refresh_tokens SET revoked_at/);
   assert.match(auth,/hashRefreshToken/);
   assert.ok(api.includes("SELECT * FROM leave_requests WHERE id=? AND status='Pending' FOR UPDATE"));
-  assert.match(api,/isValidDateOnly/);
+  assert.match(api,/leaveRequestSchema\.safeParse/);
 });
