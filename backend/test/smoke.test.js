@@ -96,3 +96,12 @@ test('customer updates cannot modify soft-deleted records',()=>{
   const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
   assert.match(api,/\["tasks", "customers"\]\.includes\(key\) \? " AND COALESCE\(is_deleted, 0\)=0"/);
 });
+
+
+test('task status changes are recorded atomically in task history and activities',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/SELECT status FROM tasks WHERE id=\? AND COALESCE\(is_deleted, 0\)=0 FOR UPDATE/);
+  assert.match(api,/INSERT INTO task_history\(task_id,user_id,field_name,old_value,new_value\)/);
+  assert.match(api,/Task status changed from/);
+  assert.match(api,/await connection\.commit\(\)/);
+});
