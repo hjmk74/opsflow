@@ -581,27 +581,40 @@ for (const [key, c] of Object.entries(tables)) {
           return res
             .status(404)
             .json({ success: false, message: "Record not found" });
-        // Tasks use soft delete only. Do not fall back to a physical DELETE:
-        // that could hide schema/DB errors and permanently remove audit data.
-        let result;
-        if (key === "tasks" || key === "customers") {
-          [result] = await db.query(
-            `UPDATE ${c.table} SET is_deleted=1 WHERE id=? AND COALESCE(is_deleted, 0)=0`,
-            [parseId(req)],
+        const connection = await db.getConnection();
+        try {
+          await connection.beginTransaction();
+          let result;
+          if (key === "tasks" || key === "customers") {
+            [result] = await connection.query(
+              `UPDATE ${c.table} SET is_deleted=1 WHERE id=? AND COALESCE(is_deleted, 0)=0`,
+              [parseId(req)],
+            );
+          } else {
+            [result] = await connection.query(`DELETE FROM ${c.table} WHERE id=?`, [
+              parseId(req),
+            ]);
+          }
+
+          if (!result.affectedRows) {
+            await connection.rollback();
+            return res.status(404).json({
+              success: false,
+              message: "Record not found",
+            });
+          }
+
+          await connection.query(
+            "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+            [req.user.id, "deleted", key, parseId(req), `${key} record deleted`],
           );
-        } else {
-          [result] = await db.query(`DELETE FROM ${c.table} WHERE id=?`, [
-            parseId(req),
-          ]);
+          await connection.commit();
+        } catch (error) {
+          await connection.rollback();
+          throw error;
+        } finally {
+          connection.release();
         }
-        await db.query(
-          "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
-          [req.user.id, "deleted", key, parseId(req), `${key} record deleted`],
-        );
-        if (!result.affectedRows)
-          return res
-            .status(404)
-            .json({ success: false, message: "Record not found" });
         res.json({ success: true, message: "Deleted" });
       } catch (e) {
         next(e);
