@@ -458,30 +458,41 @@ for (const [key, c] of Object.entries(tables)) {
         return res
           .status(400)
           .json({ success: false, message: "No valid fields supplied" });
-      const [result] = await db.query(
-        `INSERT INTO ${c.table} (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`,
-        vals,
-      );
-      await db.query(
-        "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
-        [req.user.id, "created", key, result.insertId, `${key} record created`],
-      );
-      if (key === "requests") {
-        const [reviewers] = await db.query(
-          "SELECT id FROM users WHERE role IN ('admin','manager','team_leader') AND department_id <=> ?",
-          [req.user.department_id],
+      const connection = await db.getConnection();
+      let insertId;
+      try {
+        await connection.beginTransaction();
+        const [result] = await connection.query(
+          `INSERT INTO ${c.table} (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`,
+          vals,
         );
-        for (const reviewer of reviewers)
-          await db.query(
-            "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
-            [
-              reviewer.id,
-              "New request submitted",
-              `${req.user.name} submitted a ${req.body.type} request.`,
-            ],
+        insertId = result.insertId;
+
+        await connection.query(
+          "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+          [req.user.id, "created", key, insertId, `${key} record created`],
+        );
+
+        if (key === "requests") {
+          const [reviewers] = await connection.query(
+            "SELECT id FROM users WHERE role IN ('admin','manager','team_leader') AND department_id <=> ?",
+            [req.user.department_id],
           );
+          for (const reviewer of reviewers) {
+            await connection.query(
+              "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
+              [reviewer.id, "New request submitted", `${req.user.name} submitted a ${req.body.type} request.`],
+            );
+          }
+        }
+        await connection.commit();
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
       }
-      res.status(201).json({ success: true, data: { id: result.insertId } });
+      res.status(201).json({ success: true, data: { id: insertId } });
     } catch (e) {
       next(e);
     }
