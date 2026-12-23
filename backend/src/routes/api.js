@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../config/db.js";
 import { allow } from "../middleware/auth.js";
+import { leaveRequestSchema } from "../validators/requests.js";
 const r = Router();
 const tables = {
   customers: {
@@ -59,11 +60,6 @@ const tables = {
   },
 };
 const parseId = (req) => Number(req.params.id);
-const isValidDateOnly = (value) => {
-  if (typeof value !== 'string' || value.length !== 10 || value[4] !== '-' || value[7] !== '-') return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-};
 const readRoles = {
   customers: ["admin", "manager", "test_viewer"],
   employees: ["admin", "manager", "team_leader", "employee", "test_viewer"],
@@ -438,19 +434,14 @@ for (const [key, c] of Object.entries(tables)) {
         vals.push(departmentId, req.user.id);
       }
       if (key === "requests") {
-        const { type, start_date, end_date, reason } = req.body || {};
-        const allowedRequestTypes = new Set(['Annual Leave', 'Sick Leave', 'Personal Leave', 'Work From Home', 'Other']);
-        if (
-          !allowedRequestTypes.has(type) ||
-          !isValidDateOnly(start_date) ||
-          !isValidDateOnly(end_date) ||
-          end_date < start_date ||
-          (reason != null && (typeof reason !== 'string' || reason.length > 2000))
-        )
+        const parsed = leaveRequestSchema.safeParse(req.body || {});
+        if (!parsed.success) {
           return res.status(400).json({
             success: false,
-            message: "Provide a valid request type and date range",
+            message: "Provide a valid request type, date range and reason.",
           });
+        }
+        const { type, start_date, end_date, reason } = parsed.data;
         fields = ["user_id", "type", "start_date", "end_date", "reason"];
         vals = [req.user.id, type, start_date, end_date, reason || null];
       }
