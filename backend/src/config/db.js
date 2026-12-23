@@ -1,8 +1,5 @@
 import mysql from "mysql2/promise";
 
-// Local MySQL 8 installations commonly use caching_sha2_password.
-// allowPublicKeyRetrieval is enabled for local development connections.
-// For production, prefer a TLS connection with certificate validation.
 const pool = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT || 3306),
@@ -13,7 +10,10 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   timezone: "Z",
   decimalNumbers: true,
-  allowPublicKeyRetrieval: true,
+  // Enable only for local development when the MySQL server requires it.
+  allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === "true",
+  // Production deployments should use TLS with certificate verification.
+  ...(process.env.DB_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 
 export default pool;
