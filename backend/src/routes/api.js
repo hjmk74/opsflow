@@ -1,8 +1,23 @@
 import { Router } from "express";
+import { createReadStream } from "node:fs";
+import { mkdir, writeFile, unlink } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import db from "../config/db.js";
 import { allow } from "../middleware/auth.js";
 import { leaveRequestSchema } from "../validators/requests.js";
 const r = Router();
+const uploadDirectory = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../private_uploads",
+);
+const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
+const attachmentTypes = {
+  "application/pdf": { extension: ".pdf", signature: (b) => b.subarray(0, 5).toString() === "%PDF-" },
+  "image/png": { extension: ".png", signature: (b) => b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) },
+  "image/jpeg": { extension: ".jpg", signature: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+};
 const tables = {
   customers: {
     table: "customers",
@@ -1112,5 +1127,141 @@ r.get("/tasks/:id/history", allow("admin", "manager", "team_leader", "employee",
     return next(error);
   }
 });
+
+
+r.post(
+  "/tasks/:id/attachments",
+  allow("admin", "manager", "team_leader", "employee"),
+  async (req, res, next) => {
+    let storedPath;
+    try {
+      if (!validTaskId(req)) {
+        return res.status(400).json({ success: false, message: "Invalid task ID." });
+      }
+      if (!(await canAccess("tasks", parseId(req), req.user))) {
+        return res.status(404).json({ success: false, message: "Task not found." });
+      }
+      const mimeType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      const type = attachmentTypes[mimeType];
+      const fileBuffer = req.body;
+      if (!type || !Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0 || fileBuffer.length > MAX_ATTACHMENT_SIZE) {
+        return res.status(400).json({
+          success: false,
+          message: "Upload a non-empty PDF, PNG or JPEG file up to 10 MB as the raw request body.",
+        });
+      }
+      if (!type.signature(fileBuffer)) {
+        return res.status(400).json({ success: false, message: "File content does not match its declared type." });
+      }
+
+      await mkdir(uploadDirectory, { recursive: true });
+      const storedName = randomUUID() + type.extension;
+      storedPath = path.join(uploadDirectory, storedName);
+      await writeFile(storedPath, fileBuffer, { flag: "wx", mode: 0o600 });
+
+      const suppliedName = String(req.headers["x-file-name"] || "attachment")
+        .replace(/[\\/\r\n\0]/g, "_")
+        .trim()
+        .slice(0, 180) || "attachment";
+      const [result] = await db.query(
+        "INSERT INTO task_attachments(task_id,user_id,file_name,file_path,mime_type,file_size) VALUES(?,?,?,?,?,?)",
+        [parseId(req), req.user.id, suppliedName, storedName, mimeType, fileBuffer.length],
+      );
+      return res.status(201).json({
+        success: true,
+        data: { id: result.insertId, task_id: parseId(req), file_name: suppliedName, mime_type: mimeType, file_size: fileBuffer.length },
+      });
+    } catch (error) {
+      if (storedPath) {
+        try { await unlink(storedPath); } catch {}
+      }
+      return next(error);
+    }
+  },
+);
+
+r.get(
+  "/tasks/:id/attachments",
+  allow("admin", "manager", "team_leader", "employee", "test_viewer"),
+  async (req, res, next) => {
+    try {
+      if (!validTaskId(req)) return res.status(400).json({ success: false, message: "Invalid task ID." });
+      if (!(await canAccess("tasks", parseId(req), req.user))) {
+        return res.status(404).json({ success: false, message: "Task not found." });
+      }
+      const [rows] = await db.query(
+        "SELECT id,task_id,user_id,file_name,mime_type,file_size,created_at FROM task_attachments WHERE task_id=? ORDER BY created_at DESC,id DESC LIMIT 100",
+        [parseId(req)],
+      );
+      return res.json({ success: true, data: rows });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
+
+r.get(
+  "/tasks/:id/attachments/:attachmentId",
+  allow("admin", "manager", "team_leader", "employee", "test_viewer"),
+  async (req, res, next) => {
+    try {
+      const taskId = parseId(req);
+      const attachmentId = Number(req.params.attachmentId);
+      if (!Number.isSafeInteger(taskId) || taskId < 1 || !Number.isSafeInteger(attachmentId) || attachmentId < 1) {
+        return res.status(400).json({ success: false, message: "Invalid attachment ID." });
+      }
+      if (!(await canAccess("tasks", taskId, req.user))) {
+        return res.status(404).json({ success: false, message: "Task not found." });
+      }
+      const [rows] = await db.query(
+        "SELECT file_name,file_path,mime_type FROM task_attachments WHERE id=? AND task_id=? LIMIT 1",
+        [attachmentId, taskId],
+      );
+      if (!rows[0]) return res.status(404).json({ success: false, message: "Attachment not found." });
+      const filePath = path.join(uploadDirectory, path.basename(rows[0].file_path));
+      res.setHeader("Content-Type", rows[0].mime_type || "application/octet-stream");
+      res.setHeader("Content-Disposition", 'attachment; filename="attachment"');
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      const stream = createReadStream(filePath);
+      stream.on("error", (error) => {
+        if (!res.headersSent) next(error);
+        else res.destroy(error);
+      });
+      return stream.pipe(res);
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
+
+r.delete(
+  "/tasks/:id/attachments/:attachmentId",
+  allow("admin", "manager", "team_leader", "employee"),
+  async (req, res, next) => {
+    try {
+      const taskId = parseId(req);
+      const attachmentId = Number(req.params.attachmentId);
+      if (!Number.isSafeInteger(taskId) || taskId < 1 || !Number.isSafeInteger(attachmentId) || attachmentId < 1) {
+        return res.status(400).json({ success: false, message: "Invalid attachment ID." });
+      }
+      if (!(await canAccess("tasks", taskId, req.user))) {
+        return res.status(404).json({ success: false, message: "Task not found." });
+      }
+      const [rows] = await db.query(
+        "SELECT file_path FROM task_attachments WHERE id=? AND task_id=? LIMIT 1",
+        [attachmentId, taskId],
+      );
+      if (!rows[0]) return res.status(404).json({ success: false, message: "Attachment not found." });
+      await db.query("DELETE FROM task_attachments WHERE id=? AND task_id=?", [attachmentId, taskId]);
+      const filePath = path.join(uploadDirectory, path.basename(rows[0].file_path));
+      try { await unlink(filePath); } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      return res.json({ success: true, message: "Attachment deleted." });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
 
 export default r;
