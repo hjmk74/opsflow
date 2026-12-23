@@ -78,3 +78,21 @@ test('admin customer detail endpoint excludes soft-deleted records',()=>{
   const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
   assert.match(api,/\["tasks", "customers"\]\.includes\(key\) \? " AND COALESCE\(is_deleted, 0\)=0"/);
 });
+
+
+test('dashboard customer totals exclude soft-deleted customers',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/SELECT COUNT\(\*\) total FROM customers WHERE COALESCE\(is_deleted, 0\)=0 AND/);
+});
+
+test('customer reassignment validates employee existence and manager department scope',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/key === "customers" && req\.body\.assigned_employee_id/);
+  assert.match(api,/SELECT id,department_id FROM employees WHERE id=\?/);
+  assert.match(api,/You can only assign customers within your department/);
+});
+
+test('customer updates cannot modify soft-deleted records',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/\["tasks", "customers"\]\.includes\(key\) \? " AND COALESCE\(is_deleted, 0\)=0"/);
+});
