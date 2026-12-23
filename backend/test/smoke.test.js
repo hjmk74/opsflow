@@ -44,3 +44,10 @@ test('employee customer list appends its owner filter to the existing soft-delet
   const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
   assert.match(api,/key === "customers"\) \{\s*\/\/ The customers base query already filters soft-deleted rows\.\s*sql \+= " AND c\.assigned_employee_id=\?"/);
 });
+
+
+test('detail endpoints enforce module read roles and customer soft-delete scope',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/if \(!readRoles\[key\]\.includes\(req\.user\.role\)\)/);
+  assert.match(api,/SELECT id FROM customers WHERE id=\? AND COALESCE\(is_deleted, 0\)=0 AND assigned_employee_id IN/);
+});
