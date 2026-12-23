@@ -65,3 +65,10 @@ test('non-admin employee updates cannot change linked login account',()=>{
   assert.match(api,/key === "employees" && req\.user\.role !== "admin"/);
   assert.match(api,/Number\(rows\[0\]\.user_id\) === Number\(req\.user\.id\)/);
 });
+
+
+test('only admins may change task department directly',()=>{
+  const api=fs.readFileSync(path.join(root,'src/routes/api.js'),'utf8');
+  assert.match(api,/if \(key === "tasks" && req\.user\.role !== "admin"\) \{\s*\/\/ Department ownership is server-controlled\./);
+  assert.match(api,/fields = fields\.filter\(\s*\(f\) => f !== "department_id" && f !== "created_by"/);
+});
