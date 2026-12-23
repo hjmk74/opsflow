@@ -228,7 +228,7 @@ r.patch('/me', authenticate, async (req, res, next) => {
     if (!name || !email) {
       return res.status(400).json({ success: false, message: 'Name and email are required' });
     }
-    if (name.length > 120 || email.length > 190 || !/^\\S+@\\S+\\.\\S+$/.test(email)) {
+    if (name.length > 120 || email.length > 190 || email.indexOf('@') <= 0 || email.lastIndexOf('.') < email.indexOf('@') + 2 || /\s/.test(email)) {
       return res.status(400).json({
         success: false,
         message: 'Please provide a valid name and email address',
