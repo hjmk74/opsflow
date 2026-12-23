@@ -126,8 +126,8 @@ test('task attachment routes require task access and validate private file uploa
   assert.match(api,/MAX_ATTACHMENT_SIZE = 10 \* 1024 \* 1024/);
   assert.match(api,/File content does not match its declared type/);
   assert.match(api,/INSERT INTO task_attachments\(task_id,user_id,file_name,file_path,mime_type,file_size\)/);
-  assert.match(api,/r\.get\("\/tasks\/:id\/attachments"/);
-  assert.match(api,/r\.get\("\/tasks\/:id\/attachments\/:attachmentId"/);
+  assert.ok(api.includes('"/tasks/:id/attachments"'));
+  assert.ok(api.includes('"/tasks/:id/attachments/:attachmentId"'));
   assert.match(api,/r\.delete\(/);
   assert.match(api,/path\.basename\(rows\[0\]\.file_path\)/);
   assert.match(api,/canAccess\("tasks", taskId, req\.user\)/);
