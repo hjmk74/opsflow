@@ -666,27 +666,62 @@ for (const [key, c] of Object.entries(tables)) {
   );
 }
 r.patch("/tasks/:id/status", allow("admin", "manager", "team_leader", "employee"), async (req, res, next) => {
+  let connection;
   try {
     if (!(await canAccess("tasks", parseId(req), req.user)))
       return res
         .status(404)
         .json({ success: false, message: "Task not found" });
-    const { status } = req.body;
+    const { status } = req.body || {};
     if (!["To Do", "In Progress", "Completed"].includes(status))
       return res
         .status(400)
         .json({ success: false, message: "Invalid task status" });
-    const [result] = await db.query(
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [tasks] = await connection.query(
+      "SELECT status FROM tasks WHERE id=? AND COALESCE(is_deleted, 0)=0 FOR UPDATE",
+      [parseId(req)],
+    );
+    if (!tasks[0]) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: "Task not found" });
+    }
+
+    const oldStatus = tasks[0].status;
+    if (oldStatus === status) {
+      await connection.commit();
+      return res.json({ success: true, message: "Task status unchanged" });
+    }
+
+    await connection.query(
       "UPDATE tasks SET status=? WHERE id=? AND COALESCE(is_deleted, 0)=0",
       [status, parseId(req)],
     );
-    if (!result.affectedRows)
-      return res
-        .status(404)
-        .json({ success: false, message: "Task not found" });
-    res.json({ success: true, message: "Task status updated" });
+    await connection.query(
+      "INSERT INTO task_history(task_id,user_id,field_name,old_value,new_value) VALUES(?,?,?,?,?)",
+      [parseId(req), req.user.id, "status", oldStatus, status],
+    );
+    await connection.query(
+      "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+      [req.user.id, "updated", "tasks", parseId(req), `Task status changed from ${oldStatus} to ${status}`],
+    );
+    await connection.commit();
+    return res.json({ success: true, message: "Task status updated" });
   } catch (e) {
-    next(e);
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Task status rollback failed", {
+          code: rollbackError.code || "ROLLBACK_FAILED",
+        });
+      }
+    }
+    return next(e);
+  } finally {
+    connection?.release();
   }
 });
 r.get("/reports/tasks", allow("admin", "manager"), async (req, res, next) => {
