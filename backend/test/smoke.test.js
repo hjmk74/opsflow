@@ -25,3 +25,16 @@ test('refresh token rotation and atomic leave rejection are present',()=>{
   assert.ok(api.includes("SELECT * FROM leave_requests WHERE id=? AND status='Pending' FOR UPDATE"));
   assert.match(api,/leaveRequestSchema\.safeParse/);
 });
+
+
+test('authentication middleware does not misclassify database errors as invalid credentials',()=>{
+  const auth=fs.readFileSync(path.join(root,'src/middleware/auth.js'),'utf8');
+  assert.match(auth,/return next\(error\)/);
+  assert.match(auth,/Database outages are server failures/);
+});
+
+test('refresh endpoint guards rollback when connection acquisition fails',()=>{
+  const auth=fs.readFileSync(path.join(root,'src/routes/auth.js'),'utf8');
+  assert.match(auth,/if \(connection\) \{/);
+  assert.match(auth,/await connection\.rollback\(\)/);
+});
