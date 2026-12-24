@@ -592,6 +592,11 @@ for (const [key, c] of Object.entries(tables)) {
             .status(404)
             .json({ success: false, message: "Record not found" });
         let fields = c.fields.filter((f) => req.body?.[f] !== undefined);
+        // Task status changes must use the dedicated endpoint so every change
+        // is authorized under a row lock and written to task_history/activities.
+        if (key === "tasks") {
+          fields = fields.filter((field) => field !== "status");
+        }
         // Only admins may change which login account is linked to an employee.
         if (key === "employees" && req.user.role !== "admin") {
           fields = fields.filter((field) => field !== "user_id");
