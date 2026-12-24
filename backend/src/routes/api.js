@@ -95,6 +95,20 @@ async function canAccess(key, id, user) {
     }
     return true;
   }
+  // Test viewers are read-only, but their collection endpoints expose the full demo dataset.
+  // Keep detail, comments, history and attachment reads consistent with that same visibility.
+  if (user.role === "test_viewer") {
+    const table = tables[key]?.table;
+    if (!table) return false;
+    const activeFilter = ["tasks", "customers"].includes(key)
+      ? " AND COALESCE(is_deleted, 0)=0"
+      : "";
+    const [rows] = await db.query(
+      `SELECT id FROM ${table} WHERE id=?${activeFilter}`,
+      [id],
+    );
+    return rows.length > 0;
+  }
   const queries = {
     customers:
       user.role === "employee"
