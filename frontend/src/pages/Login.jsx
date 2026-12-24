@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { Activity, ArrowRight, LockKeyhole, Mail, Moon, Sun, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('test@test.com');
+  const [password, setPassword] = useState('test123');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,7 +66,7 @@ export default function Login() {
         <label htmlFor="login-password" className="mt-5 block text-[12px] font-semibold text-[#514b60]">Password</label>
         <div className="mt-2 flex h-[48px] items-center gap-3 rounded-xl border border-[#e9e6ef] bg-[#fcfbfd] px-3.5 transition focus-within:border-[#bba9df] focus-within:ring-4 focus-within:ring-[#f3effa]"><LockKeyhole size={17} className="shrink-0 text-[#9692a2]" /><input id="login-password" autoComplete="current-password" required type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} className="w-full min-w-0 bg-transparent text-[13px] text-[#393448] outline-none placeholder:text-[#aaa6b1]" placeholder="Enter your password" /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#9692a2] transition hover:bg-[#f0edf6] hover:text-[#7052A0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#bba9df]">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
         <button disabled={busy} className="mt-7 flex h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0E8798] text-[14px] font-semibold text-white shadow-[0_7px_18px_rgba(120,105,159,.16)] transition hover:bg-[#6D559D] disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Signing in...' : 'Sign in'} <ArrowRight size={17} /></button>
-        <p className="mt-6 text-center text-[11px] text-[#9692a2]">Demo access is provided by the workspace administrator.</p>
+        <p className="mt-6 text-center text-[11px] text-[#9692a2]">Read-only demo account credentials are prefilled for visitors.</p>
       </form>
     </section>
   </div>;
