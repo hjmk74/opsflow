@@ -316,6 +316,12 @@ for (const [key, c] of Object.entries(tables)) {
         sql += " WHERE requester.department_id=?";
         args.push(req.user.department_id || 0);
         scoped = true;
+      } else if (req.user.role === "manager" && key === "departments") {
+        // Managers may inspect only their own department. The detail endpoint
+        // already enforces this same boundary through canAccess().
+        sql += " WHERE d.id=?";
+        args.push(req.user.department_id || 0);
+        scoped = true;
       } else if (req.user.role === "manager" && key === "customers") {
         // The customers base query already contains a WHERE clause for soft-deleted rows.
         // Append the manager's department scope with AND, never a second WHERE.
