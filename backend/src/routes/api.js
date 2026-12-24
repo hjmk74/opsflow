@@ -336,9 +336,9 @@ for (const [key, c] of Object.entries(tables)) {
         sql += " WHERE requester.department_id=?";
         args.push(req.user.department_id || 0);
         scoped = true;
-      } else if (req.user.role === "manager" && key === "departments") {
-        // Managers may inspect only their own department. The detail endpoint
-        // already enforces this same boundary through canAccess().
+      } else if (["manager", "team_leader"].includes(req.user.role) && key === "departments") {
+        // Managers and team leaders may inspect only their own department.
+        // Keep collection visibility aligned with the detail endpoint.
         sql += " WHERE d.id=?";
         args.push(req.user.department_id || 0);
         scoped = true;
@@ -494,10 +494,15 @@ for (const [key, c] of Object.entries(tables)) {
           req.user.role === "admin"
             ? req.body.department_id || null
             : req.user.department_id || null;
-        if (req.body.assigned_to) {
+        const rawAssignee = req.body.assigned_to;
+        if (rawAssignee !== undefined && rawAssignee !== null && rawAssignee !== "") {
+          const assigneeId = Number(rawAssignee);
+          if (!Number.isSafeInteger(assigneeId) || assigneeId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid task assignee." });
+          }
           const [assignees] = await db.query(
             "SELECT id,department_id FROM employees WHERE id=?",
-            [req.body.assigned_to],
+            [assigneeId],
           );
           if (!assignees[0])
             return res.status(400).json({
@@ -516,6 +521,20 @@ for (const [key, c] of Object.entries(tables)) {
           // A task assigned to an employee/leader must inherit that person's
           // department so it appears in the correct team and dashboard views.
           departmentId = assignees[0].department_id;
+        }
+        if (req.user.role === "admin" && departmentId !== null) {
+          const departmentValue = Number(departmentId);
+          if (!Number.isSafeInteger(departmentValue) || departmentValue < 1) {
+            return res.status(400).json({ success: false, message: "Invalid task department." });
+          }
+          const [departments] = await db.query("SELECT id FROM departments WHERE id=?", [departmentValue]);
+          if (!departments.length) {
+            return res.status(400).json({ success: false, message: "Selected department does not exist." });
+          }
+          departmentId = departmentValue;
+        }
+        if (Object.hasOwn(req.body, "assigned_to")) {
+          req.body.assigned_to = req.body.assigned_to === "" ? null : req.body.assigned_to;
         }
         fields = fields.filter((f) => f !== "department_id");
         vals = fields.map((f) => req.body[f]);
@@ -639,10 +658,14 @@ for (const [key, c] of Object.entries(tables)) {
             });
           }
         }
-        if (key === "tasks" && req.body.assigned_to) {
+        if (key === "tasks" && Object.hasOwn(req.body || {}, "assigned_to") && req.body.assigned_to !== null && req.body.assigned_to !== "") {
+          const assigneeId = Number(req.body.assigned_to);
+          if (!Number.isSafeInteger(assigneeId) || assigneeId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid task assignee." });
+          }
           const [assignees] = await db.query(
             "SELECT id,department_id FROM employees WHERE id=?",
-            [req.body.assigned_to],
+            [assigneeId],
           );
           if (!assignees[0])
             return res.status(400).json({
@@ -666,6 +689,54 @@ for (const [key, c] of Object.entries(tables)) {
               fields.push("department_id");
               req.body.department_id = assignees[0].department_id;
             }
+          }
+        }
+        if (key === "tasks" && Object.hasOwn(req.body || {}, "assigned_to") && (req.body.assigned_to === null || req.body.assigned_to === "")) {
+          req.body.assigned_to = null;
+        }
+        if (key === "requests") {
+          const connection = await db.getConnection();
+          try {
+            await connection.beginTransaction();
+            const [currentRows] = await connection.query(
+              "SELECT type,start_date,end_date,reason,status FROM leave_requests WHERE id=? FOR UPDATE",
+              [parseId(req)],
+            );
+            const current = currentRows[0];
+            if (!current) {
+              await connection.rollback();
+              return res.status(404).json({ success: false, message: "Request not found." });
+            }
+            if (current.status !== "Pending") {
+              await connection.rollback();
+              return res.status(409).json({ success: false, message: "Only pending requests can be edited." });
+            }
+            const candidate = {
+              type: req.body?.type ?? current.type,
+              start_date: req.body?.start_date ?? (current.start_date instanceof Date ? current.start_date.toISOString().slice(0, 10) : String(current.start_date).slice(0, 10)),
+              end_date: req.body?.end_date ?? (current.end_date instanceof Date ? current.end_date.toISOString().slice(0, 10) : String(current.end_date).slice(0, 10)),
+              reason: Object.hasOwn(req.body || {}, "reason") ? req.body.reason : current.reason,
+            };
+            const parsed = leaveRequestSchema.safeParse(candidate);
+            if (!parsed.success) {
+              await connection.rollback();
+              return res.status(400).json({ success: false, message: "Provide a valid request type, date range and reason." });
+            }
+            await connection.query(
+              "UPDATE leave_requests SET type=?,start_date=?,end_date=?,reason=? WHERE id=? AND status='Pending'",
+              [parsed.data.type, parsed.data.start_date, parsed.data.end_date, parsed.data.reason || null, parseId(req)],
+            );
+            await connection.query(
+              "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+              [req.user.id, "updated", "requests", parseId(req), "Pending leave request updated"],
+            );
+            await connection.commit();
+            return res.json({ success: true, message: "Updated" });
+          } catch (error) {
+            await connection.rollback();
+            throw error;
+          } finally {
+            connection.release();
           }
         }
         if (!fields.length)
@@ -704,7 +775,21 @@ for (const [key, c] of Object.entries(tables)) {
         try {
           await connection.beginTransaction();
           let result;
-          if (key === "tasks" || key === "customers") {
+          if (key === "requests") {
+            const [pendingRows] = await connection.query(
+              "SELECT id,status FROM leave_requests WHERE id=? FOR UPDATE",
+              [parseId(req)],
+            );
+            if (!pendingRows[0]) {
+              await connection.rollback();
+              return res.status(404).json({ success: false, message: "Request not found." });
+            }
+            if (pendingRows[0].status !== "Pending") {
+              await connection.rollback();
+              return res.status(409).json({ success: false, message: "Only pending requests can be deleted." });
+            }
+            [result] = await connection.query("DELETE FROM leave_requests WHERE id=? AND status='Pending'", [parseId(req)]);
+          } else if (key === "tasks" || key === "customers") {
             [result] = await connection.query(
               `UPDATE ${c.table} SET is_deleted=1 WHERE id=? AND COALESCE(is_deleted, 0)=0`,
               [parseId(req)],
