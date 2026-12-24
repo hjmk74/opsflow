@@ -108,19 +108,19 @@ r.post('/refresh', async (req, res, next) => {
     connection = await db.getConnection();
     await connection.beginTransaction();
 
-    // Lock this user's refresh-token rows so two concurrent refreshes cannot
-    // both rotate the same token successfully.
+    // Lock only the presented token row. The unique token_hash index keeps
+    // refresh operations efficient even when an account has many device sessions.
+    const suppliedHash = hashRefreshToken(token);
     const [tokens] = await connection.query(
-      `SELECT id,token_hash,expires_at,revoked_at
+      `SELECT id,expires_at,revoked_at
        FROM refresh_tokens
-       WHERE user_id=?
-       ORDER BY id DESC
+       WHERE user_id=? AND token_hash=?
+       LIMIT 1
        FOR UPDATE`,
-      [payload.sub],
+      [payload.sub, suppliedHash],
     );
 
-    const suppliedHash = hashRefreshToken(token);
-    const matched = tokens.find((row) => row.token_hash === suppliedHash);
+    const matched = tokens[0];
 
     if (!matched) {
       await connection.rollback();
@@ -284,9 +284,9 @@ r.patch('/me', authenticate, async (req, res, next) => {
 });
 
 r.post('/forgot-password', (_req, res) =>
-  res.json({
-    success: true,
-    message: 'If the account exists, reset instructions will be sent.',
+  res.status(501).json({
+    success: false,
+    message: 'Password reset delivery is not configured. Configure an email provider first.',
   }),
 );
 
