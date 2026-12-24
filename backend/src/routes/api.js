@@ -9,8 +9,7 @@ import { allow } from "../middleware/auth.js";
 import { leaveRequestSchema } from "../validators/requests.js";
 const r = Router();
 const uploadDirectory = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../private_uploads",
+  process.env.UPLOAD_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../private_uploads"),
 );
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 const attachmentTypes = {
