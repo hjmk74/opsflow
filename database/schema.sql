@@ -1,8 +1,7 @@
 CREATE DATABASE IF NOT EXISTS opsflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE opsflow;
-SET FOREIGN_KEY_CHECKS=0;
-DROP TABLE IF EXISTS approval_history,task_attachments,task_comments,task_history,notifications,activities,leave_requests,tasks,customers,employees,users,departments,role_permissions,permissions,roles,company_settings,password_reset_tokens,refresh_tokens;
-SET FOREIGN_KEY_CHECKS=1;
+-- Safe bootstrap for a fresh database. This file intentionally does not drop or truncate existing tables.
+-- For an existing installation, apply versioned files from database/migrations instead.
 CREATE TABLE roles(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,name VARCHAR(40) NOT NULL UNIQUE,description VARCHAR(255),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE permissions(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,module VARCHAR(50) NOT NULL,action VARCHAR(30) NOT NULL,UNIQUE KEY uq_permission(module,action));
 CREATE TABLE role_permissions(role_id BIGINT UNSIGNED NOT NULL,permission_id BIGINT UNSIGNED NOT NULL,PRIMARY KEY(role_id,permission_id),FOREIGN KEY(role_id) REFERENCES roles(id),FOREIGN KEY(permission_id) REFERENCES permissions(id));
