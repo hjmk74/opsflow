@@ -755,15 +755,33 @@ r.patch("/tasks/:id/status", allow("admin", "manager", "team_leader", "employee"
     connection = await db.getConnection();
     await connection.beginTransaction();
     const [tasks] = await connection.query(
-      "SELECT status FROM tasks WHERE id=? AND COALESCE(is_deleted, 0)=0 FOR UPDATE",
+      `SELECT t.status,t.assigned_to,t.department_id,e.department_id AS assignee_department_id
+       FROM tasks t
+       LEFT JOIN employees e ON e.id=t.assigned_to
+       WHERE t.id=? AND COALESCE(t.is_deleted, 0)=0
+       FOR UPDATE`,
       [parseId(req)],
     );
-    if (!tasks[0]) {
+    const task = tasks[0];
+    if (!task) {
       await connection.rollback();
       return res.status(404).json({ success: false, message: "Task not found" });
     }
 
-    const oldStatus = tasks[0].status;
+    // Re-check authorization while the task row is locked. The earlier
+    // canAccess() check alone could become stale if assignment changed meanwhile.
+    const taskDepartmentId = task.department_id ?? task.assignee_department_id;
+    const stillAuthorized =
+      req.user.role === "admin" ||
+      (req.user.role === "employee"
+        ? Number(task.assigned_to) === Number(req.user.employee_id || 0)
+        : Number(taskDepartmentId || 0) === Number(req.user.department_id || 0));
+    if (!stillAuthorized) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: "Task not found" });
+    }
+
+    const oldStatus = task.status;
     if (oldStatus === status) {
       await connection.commit();
       return res.json({ success: true, message: "Task status unchanged" });
@@ -939,6 +957,10 @@ r.patch(
             "Request approved",
             "Your request has been approved.",
           ],
+        );
+        await conn.query(
+          "INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?)",
+          [req.user.id, "approved", "requests", parseId(req), "Leave request approved"],
         );
         await conn.commit();
         res.json({ success: true });
