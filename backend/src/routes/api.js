@@ -413,6 +413,7 @@ for (const [key, c] of Object.entries(tables)) {
   });
   r.post(path, allow(...c.roles), async (req, res, next) => {
     try {
+      req.body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       if (
         key === "customers" &&
         Object.hasOwn(req.body || {}, "assigned_employee_id") &&
