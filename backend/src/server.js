@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import db from './config/db.js';
+import { accessTokenMinutes, refreshTokenDays } from './utils/tokens.js';
 
 const requiredSecrets = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
 const missingSecrets = requiredSecrets.filter((key) => !process.env[key]?.trim());
@@ -12,6 +13,14 @@ if (missingSecrets.length) {
 
 if (process.env.JWT_ACCESS_SECRET === process.env.JWT_REFRESH_SECRET) {
   console.error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different values.');
+  process.exit(1);
+}
+
+try {
+  accessTokenMinutes();
+  refreshTokenDays();
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
