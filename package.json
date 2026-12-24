@@ -1,7 +1,11 @@
 {
-  "name":"opsflow",
-  "version":"1.0.0",
-  "private":true,
-  "scripts":{"dev":"concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"","test":"npm run test --prefix backend"},
-  "devDependencies":{"concurrently":"^9.1.2"}
+  "name": "opsflow",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
 }

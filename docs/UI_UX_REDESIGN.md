@@ -1,13 +1,14 @@
-# OpsFlow UI/UX Redesign
+# OpsFlow UI/UX
 
-## Approved direction
-- Visual language: Premium Enterprise SaaS
-- Primary accent: muted violet
-- Content density: balanced
-- Display typeface: Plus Jakarta Sans
-- Interface typeface: Inter
+## Approved visual direction
+
+- Premium Enterprise SaaS
+- Muted violet primary accent
+- Balanced content density
+- Plus Jakarta Sans display typography and Inter interface typography
 
 ## Design tokens
+
 | Token | Value |
 |---|---|
 | Sidebar | `#251447` |
@@ -19,23 +20,24 @@
 | Secondary text | `#77758A` |
 | Border | `#EAE8F0` |
 
-## Implemented in this pass
-- Centralized global color, typography, focus, motion-reduction and surface tokens.
-- Updated Tailwind theme colors and typography.
-- Refined the application shell: sidebar hierarchy, navigation states, header, account menu, mobile drawer and page heading metadata.
-- Refined Dashboard KPI cards and chart panels.
-- Removed fabricated weekly chart values; the chart now explains when real weekly reporting data is not supplied by the API.
-- Refined module list screens, search controls, table density, status pills, empty/loading states and modal forms.
-- Restricted visible edit/delete actions to roles allowed by the existing API role policy for those modules.
-- Refined the sign-in screen and aligned profile accent colors with the approved palette.
+## Implemented design work
 
-## Preservation notes
-- No backend route, authentication flow, API contract, SQL schema, or seed data was changed in this pass.
-- Do not re-run `database/schema.sql` against an existing database: it contains destructive `DROP TABLE` statements as part of its initial setup script.
-- Existing API limitations remain. In particular, the dashboard API currently returns an empty `weekly` array, so the weekly chart displays an explanatory empty state instead of fabricated sample metrics.
+- Centralized color, typography, focus, motion-reduction and surface tokens.
+- Refined the application shell, sidebar hierarchy, navigation states, header, account menu and mobile drawer.
+- Refined dashboard KPI cards and chart panels; unsupported weekly metrics are not fabricated.
+- Refined module lists, search controls, table density, status pills, empty/loading states and modal forms.
+- Aligned visible edit/delete actions with the corresponding module role policy.
+- Refined sign-in and profile accent styling.
+
+## Maintenance notes
+
+- Preserve the established muted-violet visual direction when making future UI changes.
+- Keep API behavior, authentication and SQL schema changes separate from visual-only work where practical.
+- The dashboard API may not supply weekly reporting data; show an honest empty state rather than invented values.
+- The database bootstrap at `database/schema.sql` is non-destructive for a fresh database and does not drop or truncate existing tables. For an existing installation, apply only the relevant versioned migration after a verified backup.
 
 ## Validation
-- Backend smoke tests: passed (2/2).
-- Backend JavaScript syntax checks: passed.
-- Frontend JS/JSX syntax transpilation: passed.
-- Vite production build: not run because frontend dependencies could not be installed in this environment (installation timed out).
+
+- Automated test files and test scripts are intentionally absent by project decision.
+- GitHub Actions validates backend syntax/dependency installation and the frontend production build; it does not verify browser behavior or database integration.
+- Responsive layout, accessibility and end-to-end user flows require manual browser verification.
