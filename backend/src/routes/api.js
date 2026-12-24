@@ -1249,10 +1249,24 @@ r.delete(
         return res.status(404).json({ success: false, message: "Task not found." });
       }
       const [rows] = await db.query(
-        "SELECT file_path FROM task_attachments WHERE id=? AND task_id=? LIMIT 1",
+        "SELECT file_path,user_id FROM task_attachments WHERE id=? AND task_id=? LIMIT 1",
         [attachmentId, taskId],
       );
       if (!rows[0]) return res.status(404).json({ success: false, message: "Attachment not found." });
+
+      // Employees may remove only files they uploaded. Admins and scoped
+      // department managers/team leaders can moderate attachments on tasks
+      // they are already authorized to access.
+      if (
+        req.user.role === "employee" &&
+        Number(rows[0].user_id) !== Number(req.user.id)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only delete attachments that you uploaded.",
+        });
+      }
+
       await db.query("DELETE FROM task_attachments WHERE id=? AND task_id=?", [attachmentId, taskId]);
       const filePath = path.join(uploadDirectory, path.basename(rows[0].file_path));
       try { await unlink(filePath); } catch (error) {
