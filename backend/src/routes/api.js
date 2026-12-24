@@ -414,6 +414,25 @@ for (const [key, c] of Object.entries(tables)) {
   r.post(path, allow(...c.roles), async (req, res, next) => {
     try {
       if (
+        key === "customers" &&
+        Object.hasOwn(req.body || {}, "assigned_employee_id") &&
+        req.body.assigned_employee_id !== null &&
+        req.body.assigned_employee_id !== ""
+      ) {
+        const assigneeId = Number(req.body.assigned_employee_id);
+        if (!Number.isSafeInteger(assigneeId) || assigneeId < 1) {
+          return res.status(400).json({ success: false, message: "Invalid customer assignee." });
+        }
+        const [assignees] = await db.query("SELECT id,department_id FROM employees WHERE id=?", [assigneeId]);
+        if (!assignees[0]) {
+          return res.status(400).json({ success: false, message: "Selected employee does not exist." });
+        }
+        if (req.user.role === "manager" && Number(assignees[0].department_id) !== Number(req.user.department_id)) {
+          return res.status(403).json({ success: false, message: "You can only assign customers within your department." });
+        }
+        req.body.assigned_employee_id = assigneeId;
+      }
+      if (
         key === "employees" &&
         req.body?.department_id !== undefined &&
         req.body.department_id !== null &&
@@ -533,7 +552,7 @@ for (const [key, c] of Object.entries(tables)) {
           }
           departmentId = departmentValue;
         }
-        if (Object.hasOwn(req.body, "assigned_to")) {
+        if (Object.hasOwn(req.body || {}, "assigned_to")) {
           req.body.assigned_to = req.body.assigned_to === "" ? null : req.body.assigned_to;
         }
         fields = fields.filter((f) => f !== "department_id");
@@ -627,6 +646,17 @@ for (const [key, c] of Object.entries(tables)) {
             (f) => f !== "department_id" && f !== "created_by",
           );
         }
+        if (key === "employees" && fields.includes("department_id") && req.body.department_id !== null && req.body.department_id !== "") {
+          const departmentId = Number(req.body.department_id);
+          if (!Number.isSafeInteger(departmentId) || departmentId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid employee department." });
+          }
+          const [departments] = await db.query("SELECT id FROM departments WHERE id=?", [departmentId]);
+          if (!departments.length) {
+            return res.status(400).json({ success: false, message: "Selected department does not exist." });
+          }
+          req.body.department_id = departmentId;
+        }
         if (
           key === "employees" &&
           req.user.role === "manager" &&
@@ -637,10 +667,14 @@ for (const [key, c] of Object.entries(tables)) {
             success: false,
             message: "You can only manage employees in your department.",
           });
-        if (key === "customers" && req.body.assigned_employee_id) {
+        if (key === "customers" && Object.hasOwn(req.body || {}, "assigned_employee_id") && req.body.assigned_employee_id !== null && req.body.assigned_employee_id !== "") {
+          const assigneeId = Number(req.body.assigned_employee_id);
+          if (!Number.isSafeInteger(assigneeId) || assigneeId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid customer assignee." });
+          }
           const [assignees] = await db.query(
             "SELECT id,department_id FROM employees WHERE id=?",
-            [req.body.assigned_employee_id],
+            [assigneeId],
           );
           if (!assignees[0]) {
             return res.status(400).json({
@@ -657,6 +691,9 @@ for (const [key, c] of Object.entries(tables)) {
               message: "You can only assign customers within your department.",
             });
           }
+          req.body.assigned_employee_id = assigneeId;
+        } else if (key === "customers" && Object.hasOwn(req.body || {}, "assigned_employee_id")) {
+          req.body.assigned_employee_id = null;
         }
         if (key === "tasks" && Object.hasOwn(req.body || {}, "assigned_to") && req.body.assigned_to !== null && req.body.assigned_to !== "") {
           const assigneeId = Number(req.body.assigned_to);
@@ -693,6 +730,17 @@ for (const [key, c] of Object.entries(tables)) {
         }
         if (key === "tasks" && Object.hasOwn(req.body || {}, "assigned_to") && (req.body.assigned_to === null || req.body.assigned_to === "")) {
           req.body.assigned_to = null;
+        }
+        if (key === "tasks" && req.user.role === "admin" && fields.includes("department_id") && req.body.department_id !== null && req.body.department_id !== "") {
+          const departmentId = Number(req.body.department_id);
+          if (!Number.isSafeInteger(departmentId) || departmentId < 1) {
+            return res.status(400).json({ success: false, message: "Invalid task department." });
+          }
+          const [departments] = await db.query("SELECT id FROM departments WHERE id=?", [departmentId]);
+          if (!departments.length) {
+            return res.status(400).json({ success: false, message: "Selected department does not exist." });
+          }
+          req.body.department_id = departmentId;
         }
         if (key === "requests") {
           const connection = await db.getConnection();
