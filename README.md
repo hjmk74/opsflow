@@ -14,10 +14,10 @@ OpsFlow is a full-stack operations and workflow management application built wit
 ## Repository structure
 
 ```text
-backend/       Express API, authentication, middleware and validation
+backend/       Express API, authentication, middleware, validation and demo seed
 frontend/      React application
-database/      MySQL schema, seed data and migrations
-docs/          API and database documentation
+database/      MySQL bootstrap schema and versioned upgrade migrations
+docs/          API, database, architecture, QA and implementation documentation
 ```
 
 ## Requirements
@@ -27,7 +27,7 @@ docs/          API and database documentation
 
 ## Local setup
 
-1. Create a MySQL database using `database/schema.sql`.
+1. Create a fresh MySQL database using `database/schema.sql`.
 2. Configure the backend environment by copying `backend/.env.example` to `backend/.env`.
 3. Set strong, unique JWT secrets and database credentials.
 4. Install dependencies:
