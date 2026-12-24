@@ -15,6 +15,33 @@ if (process.env.JWT_ACCESS_SECRET === process.env.JWT_REFRESH_SECRET) {
   process.exit(1);
 }
 
+const weakSecrets = requiredSecrets.filter(
+  (key) => Buffer.byteLength(process.env[key], 'utf8') < 32,
+);
+if (weakSecrets.length) {
+  console.error(`JWT secrets must each contain at least 32 bytes: ${weakSecrets.join(', ')}`);
+  process.exit(1);
+}
+
+if (process.env.NODE_ENV === 'production') {
+  const origins = (process.env.CLIENT_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const invalidOrigins = origins.filter((origin) => {
+    try {
+      return new URL(origin).protocol !== 'https:';
+    } catch {
+      return true;
+    }
+  });
+
+  if (process.env.COOKIE_SECURE !== 'true' || !origins.length || invalidOrigins.length) {
+    console.error('Production requires COOKIE_SECURE=true and HTTPS CLIENT_ORIGIN values.');
+    process.exit(1);
+  }
+}
+
 const port = Number(process.env.PORT || 5000);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
