@@ -148,7 +148,9 @@ export default function ModulePage({ module }) {
     setEditing(row);
     setForm(
       Object.fromEntries(
-        (fields[module] || []).map(([key]) => [key, row[key] ?? ""]),
+        (fields[module] || [])
+          .filter(([key]) => !(module === "tasks" && key === "status"))
+          .map(([key]) => [key, row[key] ?? ""]),
       ),
     );
     setShowForm(true);
@@ -165,7 +167,7 @@ export default function ModulePage({ module }) {
       }
 
       if (module === "tasks") {
-        if (payload.due_date && payload.due_date < getLocalDateString() && (!editing || payload.due_date !== editing.due_date)) {
+        if (payload.due_date && payload.due_date < getLocalDateString() && (!editing || payload.due_date !== String(editing.due_date).slice(0, 10))) {
           setToast({
             type: "error",
             message: "Due date cannot be earlier than today.",
