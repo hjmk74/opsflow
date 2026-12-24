@@ -96,10 +96,16 @@ async function canAccess(key, id, user) {
     return true;
   }
   const queries = {
-    customers: [
-      "SELECT id FROM customers WHERE id=? AND COALESCE(is_deleted, 0)=0 AND assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)",
-      [id, user.department_id || 0],
-    ],
+    customers:
+      user.role === "employee"
+        ? [
+            "SELECT id FROM customers WHERE id=? AND COALESCE(is_deleted, 0)=0 AND assigned_employee_id=?",
+            [id, user.employee_id || 0],
+          ]
+        : [
+            "SELECT id FROM customers WHERE id=? AND COALESCE(is_deleted, 0)=0 AND assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)",
+            [id, user.department_id || 0],
+          ],
     employees: [
       "SELECT id FROM employees WHERE id=? AND department_id=?",
       [id, user.department_id || 0],
