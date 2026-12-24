@@ -701,6 +701,9 @@ for (const [key, c] of Object.entries(tables)) {
 r.patch("/tasks/:id/status", allow("admin", "manager", "team_leader", "employee"), async (req, res, next) => {
   let connection;
   try {
+    if (!validRecordId(req)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID." });
+    }
     if (!(await canAccess("tasks", parseId(req), req.user)))
       return res
         .status(404)
@@ -838,6 +841,9 @@ r.patch(
   allow("admin", "manager", "team_leader"),
   async (req, res, next) => {
     try {
+      if (!validRecordId(req)) {
+        return res.status(400).json({ success: false, message: "Invalid request ID." });
+      }
       const rawComment = req.body?.comment;
       if (
         rawComment !== undefined &&
@@ -912,6 +918,9 @@ r.patch(
   async (req, res, next) => {
     let connection;
     try {
+      if (!validRecordId(req)) {
+        return res.status(400).json({ success: false, message: "Invalid request ID." });
+      }
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
       if (!reason || reason.length > 2000) {
         return res.status(400).json({
