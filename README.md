@@ -62,9 +62,14 @@ See [backend/.env.example](backend/.env.example). Never commit real `.env` files
 
 The schema file is a non-destructive bootstrap for a fresh database. It does not drop or truncate existing tables. If the database already exists, back it up and apply only the relevant versioned migration files in order. Migration `002_refresh_token_hash_index.sql` adds the index required by refresh-token rotation. Existing refresh sessions created by the older bcrypt-token implementation may require users to sign in again after deployment.
 
-## Build verification
+## CI verification
 
-The GitHub Actions workflow installs frontend dependencies and runs the production frontend build. Automated test scripts and test files have been removed from this repository by project decision. Validate backend behavior manually against a disposable MySQL database before deploying changes.
+The GitHub Actions workflow runs independent backend and frontend jobs:
+
+- Backend: installs dependencies with `npm ci` and checks JavaScript syntax.
+- Frontend: installs dependencies with `npm ci` and runs the production build.
+
+Automated test scripts and test files have been removed from this repository by project decision. CI does not claim to run behavioral or database integration tests. Validate backend behavior manually against a disposable MySQL database before deploying changes.
 
 ## Security notes
 
