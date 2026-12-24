@@ -14,7 +14,7 @@ OpsFlow is a full-stack operations and workflow management application built wit
 ## Repository structure
 
 ```text
-backend/       Express API, authentication, middleware and tests
+backend/       Express API, authentication, middleware and validation
 frontend/      React application
 database/      MySQL schema, seed data and migrations
 docs/          API and database documentation
@@ -22,7 +22,7 @@ docs/          API and database documentation
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - MySQL 8.0 or newer
 
 ## Local setup
@@ -60,18 +60,11 @@ See [backend/.env.example](backend/.env.example). Never commit real `.env` files
 
 ## Database migrations
 
-The schema file is intended for a fresh development database. It contains destructive reset statements and must **not** be run against an existing production database.
+The schema file is a non-destructive bootstrap for a fresh database. It does not drop or truncate existing tables. If the database already exists, back it up and apply only the relevant versioned migration files in order. Migration `002_refresh_token_hash_index.sql` adds the index required by refresh-token rotation. Existing refresh sessions created by the older bcrypt-token implementation may require users to sign in again after deployment.
 
-For existing installations, back up the database and apply the relevant migration files in order. Migration `002_refresh_token_hash_index.sql` adds the index required by refresh-token rotation. Existing refresh sessions created by the older bcrypt-token implementation will require users to sign in again after deployment.
+## Build verification
 
-## Tests and build
-
-```bash
-npm test
-npm run build --prefix frontend
-```
-
-Backend tests use Node's built-in test runner. A passing unit/smoke suite does not replace integration testing against a disposable MySQL database.
+The GitHub Actions workflow installs frontend dependencies and runs the production frontend build. Automated test scripts and test files have been removed from this repository by project decision. Validate backend behavior manually against a disposable MySQL database before deploying changes.
 
 ## Security notes
 
