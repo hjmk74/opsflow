@@ -1,2 +1,0 @@
--- Demo records are inserted by backend/src/seed.js so passwords are securely hashed with bcryptjs.
--- Run: npm run seed --prefix backend
