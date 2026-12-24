@@ -1,6 +1,6 @@
 import express, { Router } from "express";
 import { createReadStream } from "node:fs";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { mkdir, writeFile, unlink, rename } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -1341,42 +1341,110 @@ r.delete(
   "/tasks/:id/attachments/:attachmentId",
   allow("admin", "manager", "team_leader", "employee"),
   async (req, res, next) => {
+    let connection;
+    let quarantinedPath;
+    let originalPath;
     try {
       const taskId = parseId(req);
       const attachmentId = Number(req.params.attachmentId);
-      if (!Number.isSafeInteger(taskId) || taskId < 1 || !Number.isSafeInteger(attachmentId) || attachmentId < 1) {
+      if (
+        !Number.isSafeInteger(taskId) ||
+        taskId < 1 ||
+        !Number.isSafeInteger(attachmentId) ||
+        attachmentId < 1
+      ) {
         return res.status(400).json({ success: false, message: "Invalid attachment ID." });
       }
       if (!(await canAccess("tasks", taskId, req.user))) {
         return res.status(404).json({ success: false, message: "Task not found." });
       }
-      const [rows] = await db.query(
-        "SELECT file_path,user_id FROM task_attachments WHERE id=? AND task_id=? LIMIT 1",
+
+      connection = await db.getConnection();
+      await connection.beginTransaction();
+      const [rows] = await connection.query(
+        "SELECT file_path,user_id FROM task_attachments WHERE id=? AND task_id=? FOR UPDATE",
         [attachmentId, taskId],
       );
-      if (!rows[0]) return res.status(404).json({ success: false, message: "Attachment not found." });
+      if (!rows[0]) {
+        await connection.rollback();
+        return res.status(404).json({ success: false, message: "Attachment not found." });
+      }
 
-      // Employees may remove only files they uploaded. Admins and scoped
-      // department managers/team leaders can moderate attachments on tasks
-      // they are already authorized to access.
+      // Employees may remove only files they uploaded. Department managers and
+      // team leaders can moderate files only on tasks they can already access.
       if (
         req.user.role === "employee" &&
         Number(rows[0].user_id) !== Number(req.user.id)
       ) {
+        await connection.rollback();
         return res.status(403).json({
           success: false,
           message: "You can only delete attachments that you uploaded.",
         });
       }
 
-      await db.query("DELETE FROM task_attachments WHERE id=? AND task_id=?", [attachmentId, taskId]);
-      const filePath = path.join(uploadDirectory, path.basename(rows[0].file_path));
-      try { await unlink(filePath); } catch (error) {
+      // Move the file out of the served upload namespace before deleting its
+      // metadata. A rollback restores the original name; a failed final unlink
+      // leaves an isolated quarantine file rather than a broken DB reference.
+      originalPath = path.join(uploadDirectory, path.basename(rows[0].file_path));
+      quarantinedPath = path.join(uploadDirectory, `${randomUUID()}.deleting`);
+      try {
+        await rename(originalPath, quarantinedPath);
+      } catch (error) {
         if (error.code !== "ENOENT") throw error;
+        quarantinedPath = null;
+      }
+
+      const [result] = await connection.query(
+        "DELETE FROM task_attachments WHERE id=? AND task_id=?",
+        [attachmentId, taskId],
+      );
+      if (!result.affectedRows) {
+        await connection.rollback();
+        if (quarantinedPath) {
+          await rename(quarantinedPath, originalPath).catch(() => {});
+          quarantinedPath = null;
+        }
+        return res.status(404).json({ success: false, message: "Attachment not found." });
+      }
+
+      await connection.commit();
+      if (quarantinedPath) {
+        try {
+          await unlink(quarantinedPath);
+        } catch (error) {
+          // The attachment is no longer downloadable through the API. Keep the
+          // quarantine file isolated for later operational cleanup.
+          console.error("Attachment quarantine cleanup failed", {
+            code: error.code || "CLEANUP_FAILED",
+          });
+        }
       }
       return res.json({ success: true, message: "Attachment deleted." });
     } catch (error) {
+      if (connection) {
+        try {
+          await connection.rollback();
+        } catch (rollbackError) {
+          console.error("Attachment delete rollback failed", {
+            code: rollbackError.code || "ROLLBACK_FAILED",
+          });
+        }
+      }
+      if (quarantinedPath && originalPath) {
+        try {
+          await rename(quarantinedPath, originalPath);
+        } catch (restoreError) {
+          if (restoreError.code !== "ENOENT") {
+            console.error("Attachment restore failed", {
+              code: restoreError.code || "RESTORE_FAILED",
+            });
+          }
+        }
+      }
       return next(error);
+    } finally {
+      connection?.release();
     }
   },
 );
