@@ -75,6 +75,7 @@ const tables = {
   },
 };
 const parseId = (req) => Number(req.params.id);
+const validRecordId = (req) => Number.isSafeInteger(parseId(req)) && parseId(req) > 0;
 const readRoles = {
   customers: ["admin", "manager", "test_viewer"],
   employees: ["admin", "manager", "team_leader", "employee", "test_viewer"],
@@ -146,9 +147,17 @@ r.get("/dashboard", async (req, res, next) => {
       `SELECT COUNT(*) total FROM employees WHERE ${u.role === "employee" ? "id=?" : where}`,
       u.role === "employee" ? [u.employee_id || 0] : args,
     );
+    const customerScope = ["admin", "test_viewer"].includes(u.role)
+      ? "1=1"
+      : u.role === "manager"
+        ? "assigned_employee_id IN (SELECT id FROM employees WHERE department_id=?)"
+        : "assigned_employee_id=?";
+    const customerArgs = ["admin", "test_viewer"].includes(u.role)
+      ? []
+      : [u.role === "manager" ? u.department_id || 0 : u.employee_id || 0];
     const [[cust]] = await db.query(
-      `SELECT COUNT(*) total FROM customers WHERE COALESCE(is_deleted, 0)=0 AND ${["admin", "test_viewer"].includes(u.role) ? "1=1" : "assigned_employee_id=?"}`,
-      ["admin", "test_viewer"].includes(u.role) ? [] : [u.employee_id || 0],
+      `SELECT COUNT(*) total FROM customers WHERE COALESCE(is_deleted, 0)=0 AND ${customerScope}`,
+      customerArgs,
     );
     const [[task]] = await db.query(
       `SELECT COUNT(*) total, SUM(t.status='In Progress') progress, SUM(t.status='Completed') completed, SUM(t.status<>'Completed' AND t.due_date<CURDATE()) overdue FROM tasks t LEFT JOIN employees e ON e.id=t.assigned_to WHERE COALESCE(t.is_deleted, 0)=0 AND ${["admin", "test_viewer"].includes(u.role) ? "1=1" : u.role === "employee" ? "t.assigned_to=?" : "COALESCE(t.department_id, e.department_id)=?"}`,
@@ -336,6 +345,9 @@ for (const [key, c] of Object.entries(tables)) {
   });
   r.get(path + "/:id", async (req, res, next) => {
     try {
+      if (!validRecordId(req)) {
+        return res.status(400).json({ success: false, message: "Invalid record ID." });
+      }
       // Enforce the same module-level read policy as the collection endpoint.
       // Record ownership checks alone must not grant access to a hidden module.
       if (!readRoles[key].includes(req.user.role)) {
@@ -534,6 +546,9 @@ for (const [key, c] of Object.entries(tables)) {
     ),
     async (req, res, next) => {
       try {
+        if (!validRecordId(req)) {
+          return res.status(400).json({ success: false, message: "Invalid record ID." });
+        }
         if (!(await canAccess(key, parseId(req), req.user)))
           return res
             .status(404)
@@ -635,6 +650,9 @@ for (const [key, c] of Object.entries(tables)) {
     ),
     async (req, res, next) => {
       try {
+        if (!validRecordId(req)) {
+          return res.status(400).json({ success: false, message: "Invalid record ID." });
+        }
         if (!(await canAccess(key, parseId(req), req.user)))
           return res
             .status(404)
