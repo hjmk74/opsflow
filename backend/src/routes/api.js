@@ -240,6 +240,18 @@ for (const [key, c] of Object.entries(tables)) {
           success: false,
           message: "You do not have permission to view these records",
         });
+      if (
+        req.query.search !== undefined &&
+        (typeof req.query.search !== "string" || req.query.search.length > 100)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Search must be a string of at most 100 characters.",
+        });
+      }
+      const searchTerm = typeof req.query.search === "string"
+        ? req.query.search.trim()
+        : "";
       let sql = `SELECT * FROM ${c.table}`,
         args = [];
       if (key === "employees")
@@ -312,11 +324,11 @@ for (const [key, c] of Object.entries(tables)) {
         args.push(req.user.department_id || 0);
         scoped = true;
       }
-      if (req.query.search) {
+      if (searchTerm) {
         sql +=
           (sql.toUpperCase().includes(" WHERE ") ? " AND" : " WHERE") +
           ` CAST(${key === "employees" ? "e.full_name" : key === "tasks" ? "t.title" : key === "customers" ? "c.name" : key === "departments" ? "d.name" : key === "requests" ? "lr.type" : "id"} AS CHAR) LIKE ?`;
-        args.push(`%${req.query.search}%`);
+        args.push(`%${searchTerm}%`);
       }
       // Keep active/high-priority work at the top and completed work at the bottom.
       // Priority ordering is applied only to the tasks module.
@@ -817,6 +829,9 @@ r.get("/notifications", async (req, res, next) => {
 });
 r.patch("/notifications/:id/read", async (req, res, next) => {
   try {
+    if (!validRecordId(req)) {
+      return res.status(400).json({ success: false, message: "Invalid notification ID." });
+    }
     await db.query(
       "UPDATE notifications SET is_read=1 WHERE id=? AND user_id=?",
       [parseId(req), req.user.id],
