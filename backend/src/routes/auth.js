@@ -93,7 +93,7 @@ r.post('/refresh', async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+    payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
     if (payload.kind !== 'refresh' || !payload.sub) {
       clearRefreshCookie(res);
       return res.status(401).json({ success: false, message: 'Invalid refresh session' });
@@ -199,7 +199,7 @@ r.post('/logout', async (req, res, next) => {
     const token = req.cookies?.opsflow_refresh;
     if (token) {
       try {
-        const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+        const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
         if (payload.kind === 'refresh' && payload.sub) {
           await db.query(
             `UPDATE refresh_tokens
