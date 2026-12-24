@@ -820,6 +820,18 @@ r.patch(
   allow("admin", "manager", "team_leader"),
   async (req, res, next) => {
     try {
+      const rawComment = req.body?.comment;
+      if (
+        rawComment !== undefined &&
+        rawComment !== null &&
+        (typeof rawComment !== "string" || rawComment.trim().length > 2000)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Approval comment must be a string of at most 2000 characters.",
+        });
+      }
+      const comment = typeof rawComment === "string" ? rawComment.trim() : "";
       const conn = await db.getConnection();
       try {
         await conn.beginTransaction();
@@ -849,11 +861,11 @@ r.patch(
         }
         await conn.query(
           "UPDATE leave_requests SET status='Approved',reviewer_id=?,reviewer_comment=? WHERE id=?",
-          [req.user.id, req.body.comment || null, parseId(req)],
+          [req.user.id, comment || null, parseId(req)],
         );
         await conn.query(
           "INSERT INTO approval_history(request_id,reviewer_id,decision,comment) VALUES(?,?,?,?)",
-          [parseId(req), req.user.id, "Approved", req.body.comment || null],
+          [parseId(req), req.user.id, "Approved", comment || null],
         );
         await conn.query(
           "INSERT INTO notifications(user_id,title,message) VALUES(?,?,?)",
