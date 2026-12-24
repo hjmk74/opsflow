@@ -51,8 +51,8 @@ try {
   ];
   for (const customer of customers) {
     await db.query(
-      'INSERT INTO customers(name,company_name,email,phone,status,assigned_employee_id) SELECT ?,?,?,?,?,id FROM employees WHERE employee_code=?',
-      [...customer,'EMP-004'],
+      'INSERT INTO customers(name,company_name,email,phone,status,assigned_employee_id) SELECT ?,?,?,?,?,e.id FROM employees e WHERE e.employee_code=? AND NOT EXISTS (SELECT 1 FROM customers existing WHERE existing.name=? AND existing.assigned_employee_id=e.id)',
+      [...customer,'EMP-004',customer[0]],
     );
   }
 
@@ -64,23 +64,31 @@ try {
   ];
   for (const [title,description,priority,status,offset] of tasks) {
     await db.query(
-      'INSERT INTO tasks(title,description,assigned_to,department_id,created_by,priority,status,start_date,due_date) VALUES(?,?,?,?,?,?,?,?,DATE_ADD(CURDATE(),INTERVAL ? DAY))',
-      [title,description,employee.id,2,admin.id,priority,status,new Date().toISOString().slice(0,10),offset],
+      'INSERT INTO tasks(title,description,assigned_to,department_id,created_by,priority,status,start_date,due_date) SELECT ?,?,?,?,?,?,?,?,DATE_ADD(CURDATE(),INTERVAL ? DAY) WHERE NOT EXISTS (SELECT 1 FROM tasks existing WHERE existing.title=? AND existing.created_by=?)',
+      [title,description,employee.id,2,admin.id,priority,status,new Date().toISOString().slice(0,10),offset,title,admin.id],
     );
   }
 
   const [[employeeUser]] = await db.query("SELECT id FROM users WHERE email='employee@opsflow.demo'");
   await db.query(
-    "INSERT INTO leave_requests(user_id,type,start_date,end_date,reason,status) VALUES(?,?,DATE_ADD(CURDATE(),INTERVAL 14 DAY),DATE_ADD(CURDATE(),INTERVAL 16 DAY),'Family commitment','Pending')",
-    [employeeUser.id,'Annual Leave'],
+    "INSERT INTO leave_requests(user_id,type,start_date,end_date,reason,status) SELECT ?,?,DATE_ADD(CURDATE(),INTERVAL 14 DAY),DATE_ADD(CURDATE(),INTERVAL 16 DAY),'Family commitment','Pending' WHERE NOT EXISTS (SELECT 1 FROM leave_requests WHERE user_id=? AND type=? AND reason='Family commitment' AND status='Pending')",
+    [employeeUser.id,'Annual Leave',employeeUser.id,'Annual Leave'],
   );
   await db.query(
-    'INSERT INTO notifications(user_id,title,message) VALUES(?,?,?),(?,?,?)',
-    [employeeUser.id,'Welcome to OpsFlow','Your workspace is ready. Explore your tasks and profile.',employeeUser.id,'New task assigned','You have a new task to review.'],
+    'INSERT INTO notifications(user_id,title,message) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND title=?)',
+    [employeeUser.id,'Welcome to OpsFlow','Your workspace is ready. Explore your tasks and profile.',employeeUser.id,'Welcome to OpsFlow'],
   );
   await db.query(
-    'INSERT INTO activities(user_id,action,entity_type,entity_id,description) VALUES(?,?,?,?,?),(?,?,?,?,?)',
-    [admin.id,'created','company',1,'OpsFlow demo workspace initialized',admin.id,'created','task',1,'Monthly operations report task created'],
+    'INSERT INTO notifications(user_id,title,message) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id=? AND title=?)',
+    [employeeUser.id,'New task assigned','You have a new task to review.',employeeUser.id,'New task assigned'],
+  );
+  await db.query(
+    'INSERT INTO activities(user_id,action,entity_type,entity_id,description) SELECT ?,?,?,1,? WHERE NOT EXISTS (SELECT 1 FROM activities WHERE user_id=? AND action=? AND entity_type=? AND description=?)',
+    [admin.id,'created','company','OpsFlow demo workspace initialized',admin.id,'created','company','OpsFlow demo workspace initialized'],
+  );
+  await db.query(
+    'INSERT INTO activities(user_id,action,entity_type,entity_id,description) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM activities WHERE user_id=? AND action=? AND entity_type=? AND description=?)',
+    [admin.id,'created','task',1,'Monthly operations report task created',admin.id,'created','task','Monthly operations report task created'],
   );
 
   console.log('Seed data inserted. Demo credentials are supplied through environment variables.');
