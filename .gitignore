@@ -10,3 +10,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
+
+# User-uploaded private task attachments must never be committed.
+**/private_uploads/
