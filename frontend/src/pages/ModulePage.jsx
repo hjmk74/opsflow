@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Search, RefreshCw, Trash2, Edit3, X, Inbox } from "lucide-react";
+import { Plus, Search, RefreshCw, Trash2, Edit3, X, Inbox, LockKeyhole } from "lucide-react";
 import api from "../services/api";
 import Toast from "../components/Toast";
 import { useAuth } from "../context/AuthContext";
@@ -42,7 +42,7 @@ export default function ModulePage({ module }) {
     (editRoles[module] || []).includes(user?.role);
   // Employees may update the status of their own assigned tasks, but cannot
   // edit task details or delete tasks. The API independently enforces ownership.
-  const canUpdateTaskStatus = module === "tasks" && user?.role === "employee";
+  const canUpdateTaskStatus = module === "tasks" && ["admin", "manager", "team_leader", "employee"].includes(user?.role);
   const showActions = canEdit || canUpdateTaskStatus;
 
   async function load(searchTerm = query) {
@@ -165,7 +165,7 @@ export default function ModulePage({ module }) {
       }
 
       if (module === "tasks") {
-        if (payload.due_date && payload.due_date < getLocalDateString()) {
+        if (payload.due_date && payload.due_date < getLocalDateString() && (!editing || payload.due_date !== editing.due_date)) {
           setToast({
             type: "error",
             message: "Due date cannot be earlier than today.",
@@ -436,8 +436,8 @@ export default function ModulePage({ module }) {
                     ))}
                     {showActions && (
                       <td className="px-5 py-3">
-                        {canUpdateTaskStatus ? (
-                          <div className="flex justify-end">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {canUpdateTaskStatus && (
                             <select
                               aria-label={`Update status for ${row.title}`}
                               value={row.status || "To Do"}
@@ -451,25 +451,26 @@ export default function ModulePage({ module }) {
                               <option value="In Progress">In Progress</option>
                               <option value="Completed">Completed</option>
                             </select>
-                          </div>
-                        ) : (
-                          <div className="flex justify-end gap-1.5">
-                            <button
-                              title="Edit"
-                              onClick={() => openEdit(row)}
-                              className="grid h-9 w-9 place-items-center rounded-lg text-[#898596] transition hover:bg-[#f2eef9] hover:text-[#08798A]"
-                            >
-                              <Edit3 size={16} />
-                            </button>
-                            <button
-                              title="Delete"
-                              onClick={() => setDeleteTarget(row)}
-                              className="grid h-9 w-9 place-items-center rounded-lg text-[#9893a1] transition hover:bg-[#fff1f2] hover:text-[#b85e6b]"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        )}
+                          )}
+                          {canEdit && (
+                            <>
+                              <button
+                                title="Edit"
+                                onClick={() => openEdit(row)}
+                                className="grid h-9 w-9 place-items-center rounded-lg text-[#898596] transition hover:bg-[#f2eef9] hover:text-[#08798A]"
+                              >
+                                <Edit3 size={16} />
+                              </button>
+                              <button
+                                title="Delete"
+                                onClick={() => setDeleteTarget(row)}
+                                className="grid h-9 w-9 place-items-center rounded-lg text-[#9893a1] transition hover:bg-[#fff1f2] hover:text-[#b85e6b]"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -543,7 +544,7 @@ export default function ModulePage({ module }) {
               </button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {(fields[module] || []).map(([key, label]) => (
+              {(fields[module] || []).filter(([key]) => !(module === "tasks" && editing && key === "status")).map(([key, label]) => (
                 <label
                   key={key}
                   className={`block text-[14px] font-semibold text-[#514b60] ${key === "description" || key === "reason" ? "sm:col-span-2" : ""}`}
@@ -576,7 +577,6 @@ export default function ModulePage({ module }) {
                     </select>
                   ) : key === "assigned_to" ? (
                     <select
-                      required
                       value={form.assigned_to || ""}
                       onChange={(event) =>
                         setForm({ ...form, assigned_to: event.target.value })
