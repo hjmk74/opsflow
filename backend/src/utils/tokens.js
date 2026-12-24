@@ -1,11 +1,19 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
+export const accessTokenMinutes = () => {
+  const minutes = Number(process.env.ACCESS_TOKEN_MINUTES || 15);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    throw new Error('ACCESS_TOKEN_MINUTES must be an integer between 1 and 1440');
+  }
+  return minutes;
+};
+
 export const accessToken = (user) =>
   jwt.sign(
     { sub: user.id, role: user.role },
     process.env.JWT_ACCESS_SECRET,
-    { expiresIn: `${process.env.ACCESS_TOKEN_MINUTES || 15}m` },
+    { expiresIn: `${accessTokenMinutes()}m` },
   );
 
 export const refreshToken = (user) =>
