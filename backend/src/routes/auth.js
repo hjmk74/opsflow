@@ -198,18 +198,22 @@ r.post('/logout', async (req, res, next) => {
   try {
     const token = req.cookies?.opsflow_refresh;
     if (token) {
+      let payload;
       try {
-        const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
-        if (payload.kind === 'refresh' && payload.sub) {
-          await db.query(
-            `UPDATE refresh_tokens
-             SET revoked_at=UTC_TIMESTAMP()
-             WHERE user_id=? AND token_hash=? AND revoked_at IS NULL`,
-            [payload.sub, hashRefreshToken(token)],
-          );
-        }
+        payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
       } catch {
-        // Always clear the browser cookie, even if the presented token is invalid.
+        // An invalid/expired token still gets its browser cookie cleared.
+      }
+
+      if (payload?.kind === 'refresh' && payload.sub) {
+        // Do not swallow database failures: report them so session revocation
+        // is not falsely reported as successful.
+        await db.query(
+          `UPDATE refresh_tokens
+           SET revoked_at=UTC_TIMESTAMP()
+           WHERE user_id=? AND token_hash=? AND revoked_at IS NULL`,
+          [payload.sub, hashRefreshToken(token)],
+        );
       }
     }
     clearRefreshCookie(res);
