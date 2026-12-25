@@ -1,0 +1,10 @@
+node_modules/
+**/node_modules/
+dist/
+build/
+coverage/
+.vercel/
+uploads/
+*.lock
+package-lock.json
+**/package-lock.json
