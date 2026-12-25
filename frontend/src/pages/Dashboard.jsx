@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   Users,
@@ -17,7 +17,7 @@ import {
   Linkedin,
   X,
   ShieldCheck,
-} from "lucide-react";
+} from 'lucide-react';
 import {
   AreaChart,
   Area,
@@ -28,17 +28,17 @@ import {
   BarChart,
   Bar,
   CartesianGrid,
-} from "recharts";
-import api from "../services/api";
-import StatCard from "../components/StatCard";
-import { useAuth } from "../context/AuthContext";
+} from 'recharts';
+import api from '../services/api';
+import StatCard from '../components/StatCard';
+import { useAuth } from '../context/AuthContext';
 
 const chartTooltip = {
-  border: "1px solid #DFE8EA",
+  border: '1px solid #DFE8EA',
   borderRadius: 12,
-  boxShadow: "0 10px 28px rgba(37,20,71,.10)",
+  boxShadow: '0 10px 28px rgba(37,20,71,.10)',
   fontSize: 13,
-  padding: "9px 12px",
+  padding: '9px 12px',
 };
 
 export default function Dashboard() {
@@ -51,7 +51,7 @@ export default function Dashboard() {
   useEffect(() => {
     let active = true;
     api
-      .get("/dashboard")
+      .get('/dashboard')
       .then((response) => {
         if (active) {
           setData(response.data.data);
@@ -69,45 +69,45 @@ export default function Dashboard() {
     };
   }, []);
 
-  const role = user?.role || "employee";
+  const role = user?.role || 'employee';
   const stats = data?.stats || {};
-  const employeeView = role === "employee";
-  const testViewer = role === "test_viewer";
+  const employeeView = role === 'employee';
+  const testViewer = role === 'test_viewer';
   const cards = employeeView
     ? [
-        ["My Tasks", stats.myTasks, ClipboardCheck, "purple"],
-        ["In Progress", stats.inProgress, Activity, "blue"],
-        ["Completed", stats.completed, CheckCircle2, "green"],
-        ["Overdue", stats.overdue, AlertTriangle, "orange"],
+        ['My Tasks', stats.myTasks, ClipboardCheck, 'purple'],
+        ['In Progress', stats.inProgress, Activity, 'blue'],
+        ['Completed', stats.completed, CheckCircle2, 'green'],
+        ['Overdue', stats.overdue, AlertTriangle, 'orange'],
       ]
     : [
-        ["Employees", stats.employees, Users, "purple"],
-        ["Customers", stats.customers, BriefcaseBusiness, "blue"],
-        ["Active Tasks", stats.activeTasks, ClipboardCheck, "green"],
-        ["Pending Approvals", stats.pendingApprovals, Clock3, "orange"],
+        ['Employees', stats.employees, Users, 'purple'],
+        ['Customers', stats.customers, BriefcaseBusiness, 'blue'],
+        ['Active Tasks', stats.activeTasks, ClipboardCheck, 'green'],
+        ['Pending Approvals', stats.pendingApprovals, Clock3, 'orange'],
       ];
   const distribution = useMemo(
     () =>
       (data?.distribution || []).map((item) => ({
         ...item,
-        name: item.name === "To do" ? "To do" : item.name,
+        name: item.name === 'To do' ? 'To do' : item.name,
       })),
     [data],
   );
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
   });
   const welcomeTitle =
-    role === "admin"
-      ? "Company overview"
-      : role === "manager"
-        ? "Department overview"
-        : role === "team_leader"
-          ? "Team overview"
-          : "Your workspace";
+    role === 'admin'
+      ? 'Company overview'
+      : role === 'manager'
+        ? 'Department overview'
+        : role === 'team_leader'
+          ? 'Team overview'
+          : 'Your workspace';
 
   return (
     <div className="space-y-6 sm:space-y-7">
@@ -123,8 +123,7 @@ export default function Dashboard() {
               {welcomeTitle}
             </h1>
             <p className="hero-description mt-2 max-w-xl text-[15px] leading-7 text-[#f0edf4]">
-              A clear view of your people, priorities, and progress — all in one
-              place.
+              A clear view of your people, priorities, and progress — all in one place.
             </p>
             {testViewer && (
               <p className="mt-3 inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">
@@ -142,11 +141,11 @@ export default function Dashboard() {
             </button>
           ) : (
             <button
-              onClick={() => navigate("/tasks")}
+              onClick={() => navigate('/tasks')}
               className="hero-action inline-flex min-h-[43px] items-center justify-center gap-2 self-start rounded-xl border border-white/20 bg-white/[.14] px-4 text-[13px] font-semibold text-white backdrop-blur transition hover:bg-white/[.2] focus-visible:outline-white sm:self-auto"
             >
               {employeeView ? <ClipboardCheck size={17} /> : <Plus size={17} />}
-              {employeeView ? "Show my tasks" : "Create a task"}
+              {employeeView ? 'Show my tasks' : 'Create a task'}
             </button>
           )}
         </div>
@@ -187,9 +186,8 @@ export default function Dashboard() {
               Explore OpsFlow
             </h2>
             <p className="mt-3 text-[14px] leading-7 text-[#647780] dark:text-[#c0cdd3]">
-              This project includes a read-only demo account. You can explore
-              the available pages and features, but you cannot make changes to
-              any data.
+              This project includes a read-only demo account. You can explore the available pages
+              and features, but you cannot make changes to any data.
             </p>
             <div className="mt-5 rounded-2xl border border-[#eee9f5] bg-[#faf8fd] p-4 dark:border-[#3b4650] dark:bg-[#243740]">
               <p className="text-[13px] font-semibold text-[#3d354c] dark:text-[#f0f4f6]">
@@ -231,26 +229,20 @@ export default function Dashboard() {
         >
           <AlertTriangle size={17} className="mt-0.5 shrink-0" />
           <span>
-            Live metrics could not be loaded. Check that the API and database
-            are available.
+            Live metrics could not be loaded. Check that the API and database are available.
           </span>
         </div>
       )}
 
-      <section
-        aria-label="Workspace metrics"
-        className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4"
-      >
+      <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         {cards.map(([label, value, Icon, tint]) => (
           <StatCard
             key={label}
             label={label}
-            value={loading ? "—" : (value ?? "—")}
+            value={loading ? '—' : (value ?? '—')}
             icon={Icon}
             tint={tint}
-            change={
-              !loading && value !== undefined ? "Live database metric" : null
-            }
+            change={!loading && value !== undefined ? 'Live database metric' : null}
           />
         ))}
       </section>
@@ -275,23 +267,10 @@ export default function Dashboard() {
               <div className="h-full animate-pulse rounded-xl bg-[#f7f5fa]" />
             ) : data?.weekly?.length ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={data.weekly}
-                  margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                >
+                <AreaChart data={data.weekly} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                   <defs>
-                    <linearGradient
-                      id="opsTasksFill"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="0%"
-                        stopColor="#1599A8"
-                        stopOpacity={0.16}
-                      />
+                    <linearGradient id="opsTasksFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1599A8" stopOpacity={0.16} />
                       <stop offset="95%" stopColor="#1599A8" stopOpacity={0} />
                     </linearGradient>
                   </defs>
@@ -300,13 +279,13 @@ export default function Dashboard() {
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: "#706b7b" }}
+                    tick={{ fontSize: 12, fill: '#706b7b' }}
                     dy={9}
                   />
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: "#706b7b" }}
+                    tick={{ fontSize: 12, fill: '#706b7b' }}
                   />
                   <Tooltip contentStyle={chartTooltip} />
                   <Area
@@ -335,8 +314,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#f0eef4] pt-4 text-[13px] text-[#647780]">
             <span className="flex items-center gap-2">
-              <i className="h-2.5 w-2.5 rounded-full bg-[#1599A8]" /> Tasks
-              created
+              <i className="h-2.5 w-2.5 rounded-full bg-[#1599A8]" /> Tasks created
             </span>
             <span className="flex items-center gap-2">
               <i className="h-2.5 w-2.5 rounded-full bg-[#36AFC0]" /> Completed
@@ -349,9 +327,7 @@ export default function Dashboard() {
             <h2 className="font-display text-[20px] font-bold tracking-[-.025em] text-[#172D35]">
               Task distribution
             </h2>
-            <p className="mt-1.5 text-[15px] text-[#696576]">
-              Current task status
-            </p>
+            <p className="mt-1.5 text-[15px] text-[#696576]">Current task status</p>
           </div>
           <div className="mt-5 h-[220px]">
             {loading ? (
@@ -368,25 +344,17 @@ export default function Dashboard() {
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: "#706b7b" }}
+                    tick={{ fontSize: 12, fill: '#706b7b' }}
                     dy={8}
                   />
                   <YAxis
                     allowDecimals={false}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: "#706b7b" }}
+                    tick={{ fontSize: 12, fill: '#706b7b' }}
                   />
-                  <Tooltip
-                    contentStyle={chartTooltip}
-                    cursor={{ fill: "#f8f6fb" }}
-                  />
-                  <Bar
-                    dataKey="value"
-                    name="Tasks"
-                    fill="#1599A8"
-                    radius={[7, 7, 3, 3]}
-                  />
+                  <Tooltip contentStyle={chartTooltip} cursor={{ fill: '#f8f6fb' }} />
+                  <Bar dataKey="value" name="Tasks" fill="#1599A8" radius={[7, 7, 3, 3]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -396,9 +364,7 @@ export default function Dashboard() {
           <div className="mt-3 rounded-xl bg-[#f7f4fb] p-4">
             <div className="flex items-center gap-2 text-[#625775]">
               <TrendingUp size={16} />
-              <span className="text-[12px] font-semibold">
-                Keep the momentum
-              </span>
+              <span className="text-[12px] font-semibold">Keep the momentum</span>
             </div>
             <p className="mt-1.5 text-[14px] leading-6 text-[#647780]">
               Small, consistent progress keeps every team aligned.
@@ -414,9 +380,7 @@ export default function Dashboard() {
               <h2 className="font-display text-[20px] font-bold tracking-[-.025em] text-[#172D35]">
                 Upcoming tasks
               </h2>
-              <p className="mt-1.5 text-[15px] text-[#696576]">
-                What needs attention next
-              </p>
+              <p className="mt-1.5 text-[15px] text-[#696576]">What needs attention next</p>
             </div>
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f2eef9] text-[#0E8798]">
               <CalendarDays size={19} />
@@ -427,15 +391,11 @@ export default function Dashboard() {
               <div key={task.id} className="flex items-center gap-3 py-3.5">
                 <span className="h-9 w-1 shrink-0 rounded-full bg-[#b7a4df]" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-[#393348]">
-                    {task.title}
-                  </p>
+                  <p className="truncate text-[13px] font-semibold text-[#393348]">{task.title}</p>
                   <p className="mt-1 text-[13px] text-[#706b7b]">
-                    {task.assignee_name || "Unassigned"}{" "}
-                    <span className="px-1 text-[#c3bfca]">·</span> Due{" "}
-                    {task.due_date
-                      ? new Date(task.due_date).toLocaleDateString()
-                      : "Not set"}
+                    {task.assignee_name || 'Unassigned'}{' '}
+                    <span className="px-1 text-[#c3bfca]">·</span> Due{' '}
+                    {task.due_date ? new Date(task.due_date).toLocaleDateString() : 'Not set'}
                   </p>
                 </div>
                 <StatusPill value={task.status} />
@@ -447,16 +407,13 @@ export default function Dashboard() {
             {loading && (
               <div className="space-y-3 py-3">
                 {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-10 animate-pulse rounded-lg bg-[#f7f5fa]"
-                  />
+                  <div key={i} className="h-10 animate-pulse rounded-lg bg-[#f7f5fa]" />
                 ))}
               </div>
             )}
           </div>
           <button
-            onClick={() => navigate("/tasks")}
+            onClick={() => navigate('/tasks')}
             className="mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-[#70618f] transition hover:text-[#066879]"
           >
             View all tasks <ArrowRight size={14} />
@@ -469,9 +426,7 @@ export default function Dashboard() {
               <h2 className="font-display text-[20px] font-bold tracking-[-.025em] text-[#172D35]">
                 Recent activity
               </h2>
-              <p className="mt-1.5 text-[15px] text-[#696576]">
-                Latest updates in your workspace
-              </p>
+              <p className="mt-1.5 text-[15px] text-[#696576]">Latest updates in your workspace</p>
             </div>
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f2eef9] text-[#0E8798]">
               <Activity size={19} />
@@ -488,11 +443,8 @@ export default function Dashboard() {
                     {activity.description}
                   </p>
                   <p className="mt-1 text-[13px] text-[#706b7b]">
-                    {activity.user_name || "OpsFlow"}{" "}
-                    <span className="px-1 text-[#c3bfca]">·</span>{" "}
-                    {activity.created_at
-                      ? new Date(activity.created_at).toLocaleString()
-                      : ""}
+                    {activity.user_name || 'OpsFlow'} <span className="px-1 text-[#c3bfca]">·</span>{' '}
+                    {activity.created_at ? new Date(activity.created_at).toLocaleString() : ''}
                   </p>
                 </div>
               </div>
@@ -503,16 +455,13 @@ export default function Dashboard() {
             {loading && (
               <div className="space-y-3 py-3">
                 {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-10 animate-pulse rounded-lg bg-[#f7f5fa]"
-                  />
+                  <div key={i} className="h-10 animate-pulse rounded-lg bg-[#f7f5fa]" />
                 ))}
               </div>
             )}
           </div>
           <button
-            onClick={() => navigate("/activity")}
+            onClick={() => navigate('/activity')}
             className="mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-[#70618f] transition hover:text-[#066879]"
           >
             View activity log <ArrowRight size={14} />
@@ -531,22 +480,18 @@ function EmptyChart({ message }) {
   );
 }
 function EmptyList({ message }) {
-  return (
-    <div className="py-8 text-center text-[14px] text-[#706b7b]">{message}</div>
-  );
+  return <div className="py-8 text-center text-[14px] text-[#706b7b]">{message}</div>;
 }
 function StatusPill({ value }) {
   const styles =
-    value === "Completed"
-      ? "bg-[#edf7f2] text-[#438366]"
-      : value === "In Progress"
-        ? "bg-[#eff4fb] text-[#527ba5]"
-        : "bg-[#f4f1f8] text-[#776b8d]";
+    value === 'Completed'
+      ? 'bg-[#edf7f2] text-[#438366]'
+      : value === 'In Progress'
+        ? 'bg-[#eff4fb] text-[#527ba5]'
+        : 'bg-[#f4f1f8] text-[#776b8d]';
   return (
-    <span
-      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${styles}`}
-    >
-      {value || "To Do"}
+    <span className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${styles}`}>
+      {value || 'To Do'}
     </span>
   );
 }

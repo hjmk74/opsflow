@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Activity,
   LayoutDashboard,
@@ -21,91 +21,68 @@ import {
   Command,
   Sun,
   Moon,
-} from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useEffect, useMemo, useState } from "react";
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useEffect, useMemo, useState } from 'react';
 
 const groups = [
   {
-    label: "WORKSPACE",
+    label: 'WORKSPACE',
     items: [
       [
-        "Dashboard",
-        "/",
+        'Dashboard',
+        '/',
         LayoutDashboard,
-        ["admin", "manager", "team_leader", "employee", "test_viewer"],
+        ['admin', 'manager', 'team_leader', 'employee', 'test_viewer'],
       ],
-      ["Customers", "/customers", ContactRound, ["admin", "manager"]],
-      ["Employees", "/employees", Users, ["admin", "manager", "team_leader"]],
-      ["Departments", "/departments", Building2, ["admin", "manager"]],
+      ['Customers', '/customers', ContactRound, ['admin', 'manager']],
+      ['Employees', '/employees', Users, ['admin', 'manager', 'team_leader']],
+      ['Departments', '/departments', Building2, ['admin', 'manager']],
       [
-        "Tasks & Operations",
-        "/tasks",
+        'Tasks & Operations',
+        '/tasks',
         ClipboardList,
-        ["admin", "manager", "team_leader", "employee"],
+        ['admin', 'manager', 'team_leader', 'employee'],
       ],
       [
-        "Requests & Approvals",
-        "/requests",
+        'Requests & Approvals',
+        '/requests',
         CalendarCheck,
-        ["admin", "manager", "team_leader", "employee"],
+        ['admin', 'manager', 'team_leader', 'employee'],
       ],
     ],
   },
   {
-    label: "INSIGHTS",
+    label: 'INSIGHTS',
     items: [
-      [
-        "Reports & Analytics",
-        "/reports",
-        ChartNoAxesCombined,
-        ["admin", "manager"],
-      ],
-      ["Activity Logs", "/activity", Activity, ["admin", "manager"]],
+      ['Reports & Analytics', '/reports', ChartNoAxesCombined, ['admin', 'manager']],
+      ['Activity Logs', '/activity', Activity, ['admin', 'manager']],
     ],
   },
   {
-    label: "ADMINISTRATION",
+    label: 'ADMINISTRATION',
     items: [
-      ["Users & Permissions", "/users", ShieldCheck, ["admin"]],
-      ["Settings", "/settings", Settings, ["admin"]],
+      ['Users & Permissions', '/users', ShieldCheck, ['admin']],
+      ['Settings', '/settings', Settings, ['admin']],
     ],
   },
 ];
 
 const pageMeta = {
-  "/": ["Dashboard", "Your workspace overview and operations hub"],
-  "/customers": [
-    "Customers",
-    "Build stronger relationships and manage every account",
-  ],
-  "/employees": [
-    "Employees",
-    "Your people, their roles, and the teams they make stronger",
-  ],
-  "/departments": ["Departments", "Understand how your company is structured"],
-  "/tasks": [
-    "Tasks & Operations",
-    "Keep priorities clear and work moving forward",
-  ],
-  "/requests": [
-    "Requests & Approvals",
-    "A clear, accountable process for team requests",
-  ],
-  "/reports": [
-    "Reports & Analytics",
-    "Operational performance across your workspace",
-  ],
-  "/activity": ["Activity Logs", "A transparent history of workspace changes"],
-  "/notifications": [
-    "Notifications",
-    "Updates and reminders from your workspace",
-  ],
-  "/users": ["Users & Permissions", "Manage access to your workspace"],
-  "/settings": ["Settings", "Configure your company workspace"],
-  "/profile": ["My Profile", "Manage your personal information and account"],
+  '/': ['Dashboard', 'Your workspace overview and operations hub'],
+  '/customers': ['Customers', 'Build stronger relationships and manage every account'],
+  '/employees': ['Employees', 'Your people, their roles, and the teams they make stronger'],
+  '/departments': ['Departments', 'Understand how your company is structured'],
+  '/tasks': ['Tasks & Operations', 'Keep priorities clear and work moving forward'],
+  '/requests': ['Requests & Approvals', 'A clear, accountable process for team requests'],
+  '/reports': ['Reports & Analytics', 'Operational performance across your workspace'],
+  '/activity': ['Activity Logs', 'A transparent history of workspace changes'],
+  '/notifications': ['Notifications', 'Updates and reminders from your workspace'],
+  '/users': ['Users & Permissions', 'Manage access to your workspace'],
+  '/settings': ['Settings', 'Configure your company workspace'],
+  '/profile': ['My Profile', 'Manage your personal information and account'],
 };
-const roleName = (role) => (role || "employee").replaceAll("_", " ");
+const roleName = (role) => (role || 'employee').replaceAll('_', ' ');
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -113,43 +90,42 @@ export default function AppLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     try {
-      return localStorage.getItem("opsflow_theme") === "dark";
+      return localStorage.getItem('opsflow_theme') === 'dark';
     } catch {
       return false;
     }
   });
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode);
-    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    document.documentElement.classList.toggle('dark', darkMode);
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
     try {
-      localStorage.setItem("opsflow_theme", darkMode ? "dark" : "light");
+      localStorage.setItem('opsflow_theme', darkMode ? 'dark' : 'light');
     } catch {}
   }, [darkMode]);
   const navigate = useNavigate();
   const location = useLocation();
   const role = roleName(user?.role);
-  const initials = (user?.name || "U")
-    .split(" ")
+  const initials = (user?.name || 'U')
+    .split(' ')
     .slice(0, 2)
     .map((part) => part[0])
-    .join("")
+    .join('')
     .toUpperCase();
   const [title, subtitle] = useMemo(
-    () =>
-      pageMeta[location.pathname] || ["Workspace", "Your operations workspace"],
+    () => pageMeta[location.pathname] || ['Workspace', 'Your operations workspace'],
     [location.pathname],
   );
 
   useEffect(() => {
     setMobileOpen(false);
     setAccountOpen(false);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
 
   async function signOut() {
     await logout();
-    navigate("/login");
+    navigate('/login');
   }
 
   const sidebar = (
@@ -177,9 +153,7 @@ export default function AppLayout() {
 
       <nav className="of-scrollbar flex-1 space-y-7 overflow-y-auto pr-0">
         {groups.map((group) => {
-          const visibleItems = group.items.filter(([, , , roles]) =>
-            roles.includes(user?.role),
-          );
+          const visibleItems = group.items.filter(([, , , roles]) => roles.includes(user?.role));
           if (!visibleItems.length) return null;
           return (
             <div key={group.label}>
@@ -191,16 +165,12 @@ export default function AppLayout() {
                   <NavLink
                     key={path}
                     to={path}
-                    end={path === "/"}
+                    end={path === '/'}
                     className={({ isActive }) =>
-                      `group relative flex min-h-[49px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors duration-150 ${isActive ? "bg-[#08798A] text-white shadow-[0_4px_12px_rgba(13,7,28,.12)] ring-1 ring-white/[.08]" : "text-[#D7E9EC] hover:bg-white/[.07] hover:text-white"}`
+                      `group relative flex min-h-[49px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors duration-150 ${isActive ? 'bg-[#08798A] text-white shadow-[0_4px_12px_rgba(13,7,28,.12)] ring-1 ring-white/[.08]' : 'text-[#D7E9EC] hover:bg-white/[.07] hover:text-white'}`
                     }
                   >
-                    <Icon
-                      size={18}
-                      strokeWidth={1.9}
-                      className="shrink-0 opacity-90"
-                    />
+                    <Icon size={18} strokeWidth={1.9} className="shrink-0 opacity-90" />
                     <span>{label}</span>
                   </NavLink>
                 ))}
@@ -215,7 +185,7 @@ export default function AppLayout() {
           <NavLink
             to="/profile"
             className={({ isActive }) =>
-              `flex min-h-[49px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors ${isActive ? "bg-[#08798A] text-white ring-1 ring-white/[.08]" : "text-[#D7E9EC] hover:bg-white/[.07] hover:text-white"}`
+              `flex min-h-[49px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors ${isActive ? 'bg-[#08798A] text-white ring-1 ring-white/[.08]' : 'text-[#D7E9EC] hover:bg-white/[.07] hover:text-white'}`
             }
           >
             <UserRound size={18} strokeWidth={1.9} /> My Profile
@@ -240,9 +210,7 @@ export default function AppLayout() {
           {initials}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold text-white">
-            {user?.name || "User"}
-          </p>
+          <p className="truncate text-[14px] font-semibold text-white">{user?.name || 'User'}</p>
           <p className="mt-0.5 text-[12px] capitalize text-[#c9c1d7]">{role}</p>
         </div>
         <button
@@ -258,9 +226,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-[#F3F7F8] md:flex">
-      <div className="sticky top-0 hidden h-screen shrink-0 md:block">
-        {sidebar}
-      </div>
+      <div className="sticky top-0 hidden h-screen shrink-0 md:block">{sidebar}</div>
       {mobileOpen && (
         <>
           <button
@@ -304,17 +270,15 @@ export default function AppLayout() {
             <button
               type="button"
               onClick={() => setDarkMode((mode) => !mode)}
-              aria-label={
-                darkMode ? "Switch to light mode" : "Switch to dark mode"
-              }
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-pressed={darkMode}
-              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               className="grid h-[42px] w-[42px] place-items-center rounded-xl border border-[#DFE8EA] bg-white text-[#625d70] transition hover:border-[#d8ccef] hover:bg-[#f8f5fc] hover:text-[#066879] dark:border-[#3b414b] dark:bg-[#252b34] dark:text-[#5AD0DB] dark:hover:border-[#22B8C7]/50 dark:hover:bg-[#343b45]"
             >
               {darkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <button
-              onClick={() => navigate("/notifications")}
+              onClick={() => navigate('/notifications')}
               aria-label="Notifications"
               className="relative grid h-[42px] w-[42px] place-items-center rounded-xl border border-[#DFE8EA] bg-white text-[#625d70] transition hover:border-[#d8ccef] hover:bg-[#f8f5fc] hover:text-[#066879]"
             >
@@ -332,16 +296,11 @@ export default function AppLayout() {
                 </span>
                 <span className="hidden max-w-[135px] text-left sm:block">
                   <span className="block truncate text-[13px] font-semibold text-[#302a40]">
-                    {user?.name || "User"}
+                    {user?.name || 'User'}
                   </span>
-                  <span className="mt-0.5 block text-[11px] capitalize text-[#706b7b]">
-                    {role}
-                  </span>
+                  <span className="mt-0.5 block text-[11px] capitalize text-[#706b7b]">{role}</span>
                 </span>
-                <ChevronDown
-                  size={15}
-                  className="hidden text-[#9692a2] sm:block"
-                />
+                <ChevronDown size={15} className="hidden text-[#9692a2] sm:block" />
               </button>
               {accountOpen && (
                 <>
@@ -353,17 +312,17 @@ export default function AppLayout() {
                   <div className="absolute right-0 top-[52px] z-40 w-56 rounded-2xl border border-[#DFE8EA] bg-white p-2 shadow-[0_16px_42px_rgba(37,20,71,.14)]">
                     <button
                       onClick={() => {
-                        navigate("/profile");
+                        navigate('/profile');
                         setAccountOpen(false);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-[#514b60] hover:bg-[#EAF4F5]"
                     >
                       <UserCircle2 size={16} /> My profile
                     </button>
-                    {user?.role === "admin" && (
+                    {user?.role === 'admin' && (
                       <button
                         onClick={() => {
-                          navigate("/settings");
+                          navigate('/settings');
                           setAccountOpen(false);
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-[#514b60] hover:bg-[#EAF4F5]"

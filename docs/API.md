@@ -5,6 +5,7 @@ Base URL: `http://localhost:5000/api`
 Authenticated endpoints require `Authorization: Bearer <accessToken>`. Login sets an HttpOnly refresh cookie.
 
 ## Authentication
+
 - `POST /auth/login` — `{ email, password }`
 - `POST /auth/logout`
 - `POST /auth/refresh`
@@ -13,6 +14,7 @@ Authenticated endpoints require `Authorization: Bearer <accessToken>`. Login set
 - `POST /auth/reset-password` — currently returns 501 until a delivery provider and token workflow are configured.
 
 ## Workspace
+
 - `GET /dashboard`
 - `GET|POST /customers`, `GET|PUT|DELETE /customers/:id`
 - `GET|POST /employees`, `GET|PUT|DELETE /employees/:id`

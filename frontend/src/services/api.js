@@ -19,7 +19,9 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const status = error.response?.status;
     const requestUrl = originalRequest?.url || '';
-    const isAuthEndpoint = ['/auth/login', '/auth/refresh', '/auth/logout'].some((path) => requestUrl.includes(path));
+    const isAuthEndpoint = ['/auth/login', '/auth/refresh', '/auth/logout'].some((path) =>
+      requestUrl.includes(path),
+    );
 
     if (status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint) {
       return Promise.reject(error);

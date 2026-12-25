@@ -10,11 +10,9 @@ export const accessTokenMinutes = () => {
 };
 
 export const accessToken = (user) =>
-  jwt.sign(
-    { sub: user.id, role: user.role },
-    process.env.JWT_ACCESS_SECRET,
-    { expiresIn: `${accessTokenMinutes()}m` },
-  );
+  jwt.sign({ sub: user.id, role: user.role }, process.env.JWT_ACCESS_SECRET, {
+    expiresIn: `${accessTokenMinutes()}m`,
+  });
 
 export const refreshToken = (user) =>
   jwt.sign(
@@ -25,8 +23,7 @@ export const refreshToken = (user) =>
 
 // Refresh tokens are high-entropy JWTs. A fast one-way digest allows indexed
 // lookup and revocation without storing a reusable bearer credential.
-export const hashRefreshToken = (token) =>
-  crypto.createHash('sha256').update(token).digest('hex');
+export const hashRefreshToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 export const refreshTokenDays = () => {
   const days = Number(process.env.REFRESH_TOKEN_DAYS || 7);

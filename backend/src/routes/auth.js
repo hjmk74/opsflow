@@ -2,12 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../config/db.js';
-import {
-  accessToken,
-  refreshToken,
-  hashRefreshToken,
-  refreshTokenDays,
-} from '../utils/tokens.js';
+import { accessToken, refreshToken, hashRefreshToken, refreshTokenDays } from '../utils/tokens.js';
 import { authenticate } from '../middleware/auth.js';
 import { loginSchema, profileSchema } from '../validators/auth.js';
 
@@ -138,7 +133,9 @@ r.post('/refresh', async (req, res, next) => {
       );
       await connection.commit();
       clearRefreshCookie(res);
-      return res.status(401).json({ success: false, message: 'Refresh session has expired or been revoked' });
+      return res
+        .status(401)
+        .json({ success: false, message: 'Refresh session has expired or been revoked' });
     }
 
     const [users] = await connection.query(
@@ -183,8 +180,8 @@ r.post('/refresh', async (req, res, next) => {
         await connection.rollback();
       } catch (rollbackError) {
         // Preserve the original failure; rollback errors are secondary.
-        console.error("Refresh transaction rollback failed", {
-          code: rollbackError.code || "ROLLBACK_FAILED",
+        console.error('Refresh transaction rollback failed', {
+          code: rollbackError.code || 'ROLLBACK_FAILED',
         });
       }
     }
@@ -223,9 +220,7 @@ r.post('/logout', async (req, res, next) => {
   }
 });
 
-r.get('/me', authenticate, (req, res) =>
-  res.json({ success: true, data: { user: req.user } }),
-);
+r.get('/me', authenticate, (req, res) => res.json({ success: true, data: { user: req.user } }));
 
 r.patch('/me', authenticate, async (req, res, next) => {
   try {

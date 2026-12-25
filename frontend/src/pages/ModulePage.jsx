@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { Plus, Search, RefreshCw, Trash2, Edit3, X, Inbox, LockKeyhole } from "lucide-react";
-import api from "../services/api";
-import Toast from "../components/Toast";
-import { useAuth } from "../context/AuthContext";
+import { useEffect, useState } from 'react';
+import { Plus, Search, RefreshCw, Trash2, Edit3, X, Inbox, LockKeyhole } from 'lucide-react';
+import api from '../services/api';
+import Toast from '../components/Toast';
+import { useAuth } from '../context/AuthContext';
 
 import {
   moduleConfig as config,
@@ -13,13 +13,13 @@ import {
   getLocalDateString,
   displayValue,
   badgeTone,
-} from "../config/modules";
+} from '../config/modules';
 
 export default function ModulePage({ module }) {
   const page = config[module];
   const { user } = useAuth();
   const [rows, setRows] = useState([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -30,26 +30,24 @@ export default function ModulePage({ module }) {
   const [form, setForm] = useState({});
   const [departments, setDepartments] = useState([]);
   const [employees, setEmployees] = useState([]);
-  const isTestViewer = user?.role === "test_viewer";
+  const isTestViewer = user?.role === 'test_viewer';
   const [showReadOnlyNotice, setShowReadOnlyNotice] = useState(false);
   const canCreate =
-    !isTestViewer &&
-    Boolean(fields[module]) &&
-    (createRoles[module] || []).includes(user?.role);
+    !isTestViewer && Boolean(fields[module]) && (createRoles[module] || []).includes(user?.role);
   const canEdit =
     !isTestViewer &&
     editableModules.includes(module) &&
     (editRoles[module] || []).includes(user?.role);
   // Employees may update the status of their own assigned tasks, but cannot
   // edit task details or delete tasks. The API independently enforces ownership.
-  const canUpdateTaskStatus = module === "tasks" && ["admin", "manager", "team_leader", "employee"].includes(user?.role);
+  const canUpdateTaskStatus =
+    module === 'tasks' && ['admin', 'manager', 'team_leader', 'employee'].includes(user?.role);
   const showActions = canEdit || canUpdateTaskStatus;
 
   async function load(searchTerm = query) {
     // Only send a string to the API. This prevents React click events
     // from being converted to "[object Object]" in the search parameter.
-    const safeSearch =
-      typeof searchTerm === "string" ? searchTerm.trim() : query.trim();
+    const safeSearch = typeof searchTerm === 'string' ? searchTerm.trim() : query.trim();
 
     setLoading(true);
     try {
@@ -60,37 +58,29 @@ export default function ModulePage({ module }) {
 
       const { data } = await api.get(page.endpoint, { params });
       const payload = data.data;
-      const records = Array.isArray(payload)
-        ? payload
-        : payload?.items || payload?.rows || [];
+      const records = Array.isArray(payload) ? payload : payload?.items || payload?.rows || [];
       const priorityRank = { High: 1, Urgent: 1, Medium: 2, Low: 3 };
       setRows(
-        module === "tasks"
+        module === 'tasks'
           ? [...records].sort((a, b) => {
               const completedOrder =
-                Number(a.status === "Completed") -
-                Number(b.status === "Completed");
+                Number(a.status === 'Completed') - Number(b.status === 'Completed');
               if (completedOrder) return completedOrder;
               const priorityOrder =
-                (priorityRank[a.priority] || 4) -
-                (priorityRank[b.priority] || 4);
+                (priorityRank[a.priority] || 4) - (priorityRank[b.priority] || 4);
               if (priorityOrder) return priorityOrder;
-              const dateA = a.due_date
-                ? new Date(a.due_date).getTime()
-                : Number.MAX_SAFE_INTEGER;
-              const dateB = b.due_date
-                ? new Date(b.due_date).getTime()
-                : Number.MAX_SAFE_INTEGER;
+              const dateA = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+              const dateB = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
               return dateA - dateB;
             })
           : records,
       );
     } catch (error) {
       setToast({
-        type: "error",
+        type: 'error',
         message:
           error.response?.data?.message ||
-          "Could not load records. Check permissions and API connection.",
+          'Could not load records. Check permissions and API connection.',
       });
     } finally {
       setLoading(false);
@@ -99,29 +89,24 @@ export default function ModulePage({ module }) {
 
   async function handleRefresh() {
     if (loading) return;
-    setQuery("");
-    await load("");
+    setQuery('');
+    await load('');
   }
 
   useEffect(() => {
     load();
-    if (module === "employees" && ["admin", "manager"].includes(user?.role)) {
+    if (module === 'employees' && ['admin', 'manager'].includes(user?.role)) {
       api
-        .get("/departments")
+        .get('/departments')
         .then(({ data }) => {
           setDepartments(Array.isArray(data.data) ? data.data : []);
         })
         .catch(() => setDepartments([]));
     }
-    if (
-      module === "tasks" &&
-      ["admin", "manager", "team_leader"].includes(user?.role)
-    ) {
+    if (module === 'tasks' && ['admin', 'manager', 'team_leader'].includes(user?.role)) {
       api
-        .get("/employees")
-        .then(({ data }) =>
-          setEmployees(Array.isArray(data.data) ? data.data : []),
-        )
+        .get('/employees')
+        .then(({ data }) => setEmployees(Array.isArray(data.data) ? data.data : []))
         .catch(() => setEmployees([]));
     }
     /* Load when the selected module changes. */
@@ -130,16 +115,16 @@ export default function ModulePage({ module }) {
   function openNew() {
     setEditing(null);
     setForm(
-      module === "tasks"
+      module === 'tasks'
         ? {
-            priority: "Medium",
-            status: "To Do",
+            priority: 'Medium',
+            status: 'To Do',
             due_date: getLocalDateString(),
           }
-        : module === "customers"
-          ? { status: "Lead" }
-          : module === "departments"
-            ? { status: "Active" }
+        : module === 'customers'
+          ? { status: 'Lead' }
+          : module === 'departments'
+            ? { status: 'Active' }
             : {},
     );
     setShowForm(true);
@@ -149,8 +134,8 @@ export default function ModulePage({ module }) {
     setForm(
       Object.fromEntries(
         (fields[module] || [])
-          .filter(([key]) => !(module === "tasks" && key === "status"))
-          .map(([key]) => [key, row[key] ?? ""]),
+          .filter(([key]) => !(module === 'tasks' && key === 'status'))
+          .map(([key]) => [key, row[key] ?? '']),
       ),
     );
     setShowForm(true);
@@ -161,23 +146,24 @@ export default function ModulePage({ module }) {
     try {
       const payload = { ...form };
 
-      if (module === "employees" && payload.department_id !== undefined) {
-        payload.department_id =
-          payload.department_id === "" ? null : Number(payload.department_id);
+      if (module === 'employees' && payload.department_id !== undefined) {
+        payload.department_id = payload.department_id === '' ? null : Number(payload.department_id);
       }
 
-      if (module === "tasks") {
-        if (payload.due_date && payload.due_date < getLocalDateString() && (!editing || payload.due_date !== String(editing.due_date).slice(0, 10))) {
+      if (module === 'tasks') {
+        if (
+          payload.due_date &&
+          payload.due_date < getLocalDateString() &&
+          (!editing || payload.due_date !== String(editing.due_date).slice(0, 10))
+        ) {
           setToast({
-            type: "error",
-            message: "Due date cannot be earlier than today.",
+            type: 'error',
+            message: 'Due date cannot be earlier than today.',
           });
           return;
         }
 
-        payload.assigned_to = payload.assigned_to
-          ? Number(payload.assigned_to)
-          : null;
+        payload.assigned_to = payload.assigned_to ? Number(payload.assigned_to) : null;
       }
 
       if (editing) {
@@ -189,28 +175,28 @@ export default function ModulePage({ module }) {
       setShowForm(false);
       const recordName =
         {
-          customers: "Customer",
-          employees: "Employee",
-          departments: "Department",
-          tasks: "Task",
-          requests: "Request",
-        }[module] || "Record";
+          customers: 'Customer',
+          employees: 'Employee',
+          departments: 'Department',
+          tasks: 'Task',
+          requests: 'Request',
+        }[module] || 'Record';
       setToast({
-        type: "success",
-        message: `${recordName} ${editing ? "updated" : "created"} successfully.`,
+        type: 'success',
+        message: `${recordName} ${editing ? 'updated' : 'created'} successfully.`,
       });
 
       await load();
     } catch (error) {
-      console.error("SAVE ERROR:", error);
-      console.error("SERVER RESPONSE:", error.response?.data);
+      console.error('SAVE ERROR:', error);
+      console.error('SERVER RESPONSE:', error.response?.data);
 
       setToast({
-        type: "error",
+        type: 'error',
         message:
           error.response?.data?.message ||
           error.message ||
-          `Could not save ${module === "tasks" ? "task" : "record"}. Please try again.`,
+          `Could not save ${module === 'tasks' ? 'task' : 'record'}. Please try again.`,
       });
     }
   }
@@ -223,18 +209,17 @@ export default function ModulePage({ module }) {
       await api.patch(`/tasks/${row.id}/status`, { status });
       await load();
       setToast({
-        type: "success",
+        type: 'success',
         message:
-          status === "Completed"
-            ? "Task marked as completed."
-            : "Task status updated successfully.",
+          status === 'Completed'
+            ? 'Task marked as completed.'
+            : 'Task status updated successfully.',
       });
     } catch (error) {
-      console.error("TASK STATUS ERROR:", error);
+      console.error('TASK STATUS ERROR:', error);
       setToast({
-        type: "error",
-        message:
-          error.response?.data?.message || "Could not update this task status.",
+        type: 'error',
+        message: error.response?.data?.message || 'Could not update this task status.',
       });
       await load();
     } finally {
@@ -252,18 +237,17 @@ export default function ModulePage({ module }) {
 
       setDeleteTarget(null);
       setToast({
-        type: "success",
-        message: "Record deleted successfully.",
+        type: 'success',
+        message: 'Record deleted successfully.',
       });
 
       await load();
     } catch (error) {
-      console.error("DELETE ERROR:", error);
+      console.error('DELETE ERROR:', error);
 
       setToast({
-        type: "error",
-        message:
-          error.response?.data?.message || "Could not delete this record.",
+        type: 'error',
+        message: error.response?.data?.message || 'Could not delete this record.',
       });
     } finally {
       setDeleting(false);
@@ -276,39 +260,35 @@ export default function ModulePage({ module }) {
 
       {isTestViewer && (
         <div className="mb-5 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-[13px] text-violet-900">
-          You are viewing OpsFlow with a read-only test account. Changes are
-          disabled.
+          You are viewing OpsFlow with a read-only test account. Changes are disabled.
         </div>
       )}
 
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-[12px] font-bold uppercase tracking-[.13em] text-[#71628f]">
-            Workspace <span className="px-1 text-[#c5bfd0]">/</span>{" "}
-            {page.title}
+            Workspace <span className="px-1 text-[#c5bfd0]">/</span> {page.title}
           </p>
           <h1 className="of-module-title mt-2 font-display text-[34px] font-bold tracking-[-.04em] text-[#172D35] sm:text-[36px]">
             {page.title}
           </h1>
-          <p className="mt-2 max-w-2xl text-[16px] leading-7 text-[#647780]">
-            {page.subtitle}
-          </p>
+          <p className="mt-2 max-w-2xl text-[16px] leading-7 text-[#647780]">{page.subtitle}</p>
         </div>
         {canCreate && (
           <button
             onClick={openNew}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-xl bg-[#0E8798] px-4 text-[14px] font-semibold text-white shadow-[0_5px_14px_rgba(120,105,159,.16)] transition hover:bg-[#066879] focus-visible:outline-[#08798A] sm:self-auto"
           >
-            <Plus size={17} /> Add{" "}
-            {module === "tasks"
-              ? "Task"
-              : module === "customers"
-                ? "Customer"
-                : module === "employees"
-                  ? "Employee"
-                  : module === "departments"
-                    ? "Department"
-                    : "Request"}
+            <Plus size={17} /> Add{' '}
+            {module === 'tasks'
+              ? 'Task'
+              : module === 'customers'
+                ? 'Customer'
+                : module === 'employees'
+                  ? 'Employee'
+                  : module === 'departments'
+                    ? 'Department'
+                    : 'Request'}
           </button>
         )}
       </div>
@@ -332,8 +312,8 @@ export default function ModulePage({ module }) {
               <button
                 type="button"
                 onClick={() => {
-                  setQuery("");
-                  load("");
+                  setQuery('');
+                  load('');
                 }}
                 className="rounded-md p-1 text-[#9692a2] hover:bg-[#f0edf5]"
                 aria-label="Clear search"
@@ -359,7 +339,7 @@ export default function ModulePage({ module }) {
               aria-label="Clear search and refresh all records"
               className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl border border-[#e9e6ef] text-[#777282] transition hover:border-[#d6cbe8] hover:bg-[#faf8fd] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             </button>
           </div>
         </div>
@@ -375,7 +355,7 @@ export default function ModulePage({ module }) {
                 ))}
                 {showActions && (
                   <th className="px-5 py-4 text-right">
-                    {canUpdateTaskStatus ? "Update status" : "Actions"}
+                    {canUpdateTaskStatus ? 'Update status' : 'Actions'}
                   </th>
                 )}
               </tr>
@@ -398,8 +378,7 @@ export default function ModulePage({ module }) {
                   <tr
                     key={row.id}
                     onClick={() => {
-                      if (isTestViewer && module === "tasks")
-                        setShowReadOnlyNotice(true);
+                      if (isTestViewer && module === 'tasks') setShowReadOnlyNotice(true);
                     }}
                     className="transition-colors hover:bg-[#fcfbfe]"
                   >
@@ -408,22 +387,21 @@ export default function ModulePage({ module }) {
                         key={key}
                         className="max-w-[280px] px-5 py-[19px] text-[15px] text-[#454052]"
                       >
-                        {key === "full_name" ||
-                        (key === "name" && module === "customers") ? (
+                        {key === 'full_name' || (key === 'name' && module === 'customers') ? (
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eee8f8] text-[11px] font-bold text-[#6040a0]">
-                              {String(row[key] || "?")
-                                .split(" ")
+                              {String(row[key] || '?')
+                                .split(' ')
                                 .slice(0, 2)
                                 .map((part) => part[0])
-                                .join("")
+                                .join('')
                                 .toUpperCase()}
                             </span>
                             <span className="truncate font-semibold text-[#302a40]">
                               {displayValue(key, row[key])}
                             </span>
                           </div>
-                        ) : ["status", "priority", "is_read"].includes(key) ? (
+                        ) : ['status', 'priority', 'is_read'].includes(key) ? (
                           <span
                             className={`inline-flex rounded-lg px-2.5 py-1.5 text-[12px] font-semibold ${badgeTone(displayValue(key, row[key]))}`}
                           >
@@ -442,11 +420,9 @@ export default function ModulePage({ module }) {
                           {canUpdateTaskStatus && (
                             <select
                               aria-label={`Update status for ${row.title}`}
-                              value={row.status || "To Do"}
+                              value={row.status || 'To Do'}
                               disabled={updatingTaskId !== null}
-                              onChange={(event) =>
-                                updateTaskStatus(row, event.target.value)
-                              }
+                              onChange={(event) => updateTaskStatus(row, event.target.value)}
                               className="min-h-10 min-w-[145px] rounded-lg border border-[#e5e0ed] bg-white px-3 text-[13px] font-semibold text-[#514b60] outline-none transition focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6] disabled:cursor-wait disabled:opacity-60"
                             >
                               <option value="To Do">To Do</option>
@@ -491,8 +467,8 @@ export default function ModulePage({ module }) {
                     </p>
                     <p className="mt-1 text-[14px] text-[#6c6878]">
                       {query
-                        ? "Try a different search term."
-                        : "Records will appear here when they are added to your workspace."}
+                        ? 'Try a different search term.'
+                        : 'Records will appear here when they are added to your workspace.'}
                     </p>
                   </td>
                 </tr>
@@ -522,18 +498,18 @@ export default function ModulePage({ module }) {
             <div className="mb-6 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#08798A]">
-                  {editing ? "Update record" : "Create record"}
+                  {editing ? 'Update record' : 'Create record'}
                 </p>
                 <h2 className="mt-1.5 font-display text-[21px] font-bold tracking-[-.03em] text-[#172D35]">
-                  {editing ? "Edit" : "Add"}{" "}
+                  {editing ? 'Edit' : 'Add'}{' '}
                   {page.title
-                    .replace(" & Operations", "")
-                    .replace(" & Approvals", "")
-                    .replace(/s$/, "")}
+                    .replace(' & Operations', '')
+                    .replace(' & Approvals', '')
+                    .replace(/s$/, '')}
                 </h2>
                 <p className="mt-1 text-[14px] text-[#6c6878]">
-                  Enter the details below to{" "}
-                  {editing ? "update this record" : "add it to your workspace"}.
+                  Enter the details below to{' '}
+                  {editing ? 'update this record' : 'add it to your workspace'}.
                 </p>
               </div>
               <button
@@ -546,137 +522,122 @@ export default function ModulePage({ module }) {
               </button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {(fields[module] || []).filter(([key]) => !(module === "tasks" && editing && key === "status")).map(([key, label]) => (
-                <label
-                  key={key}
-                  className={`block text-[14px] font-semibold text-[#514b60] ${key === "description" || key === "reason" ? "sm:col-span-2" : ""}`}
-                >
-                  {label}
-                  {key === "description" || key === "reason" ? (
-                    <textarea
-                      required={key === "reason"}
-                      value={form[key] || ""}
-                      onChange={(event) =>
-                        setForm({ ...form, [key]: event.target.value })
-                      }
-                      rows={3}
-                      className="mt-2 w-full rounded-xl border border-[#e9e6ef] bg-[#fcfbfd] p-3 text-[14px] font-normal text-[#393448] outline-none transition focus:border-[#bba9df] focus:ring-4 focus:ring-[#f3effa]"
-                    />
-                  ) : key === "department_id" ? (
-                    <select
-                      value={form.department_id || ""}
-                      onChange={(event) =>
-                        setForm({ ...form, department_id: event.target.value })
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
-                    >
-                      <option value="">Select department (optional)</option>
-                      {departments.map((department) => (
-                        <option key={department.id} value={department.id}>
-                          {department.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : key === "assigned_to" ? (
-                    <select
-                      value={form.assigned_to || ""}
-                      onChange={(event) =>
-                        setForm({ ...form, assigned_to: event.target.value })
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
-                    >
-                      <option value="">Select employee</option>
-                      {employees.map((employee) => (
-                        <option key={employee.id} value={employee.id}>
-                          {employee.full_name} ·{" "}
-                          {employee.department_name || "No department"}
-                        </option>
-                      ))}
-                    </select>
-                  ) : key === "priority" && module === "tasks" ? (
-                    <select
-                      required
-                      value={form.priority || "Medium"}
-                      onChange={(event) =>
-                        setForm({ ...form, priority: event.target.value })
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
-                    >
-                      <option value="Low">Low</option>
-                      <option value="Medium">Medium</option>
-                      <option value="High">High</option>
-                      <option value="Urgent">Urgent</option>
-                    </select>
-                  ) : key === "status" ? (
-                    <select
-                      required
-                      value={
-                        form.status ||
-                        (module === "tasks"
-                          ? "To Do"
-                          : module === "departments"
-                            ? "Active"
-                            : "Lead")
-                      }
-                      onChange={(event) =>
-                        setForm({ ...form, status: event.target.value })
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
-                    >
-                      {module === "tasks" ? (
-                        <>
-                          <option value="To Do">To Do</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Completed">Completed</option>
-                        </>
-                      ) : module === "customers" ? (
-                        <>
-                          <option value="Lead">Lead</option>
-                          <option value="Prospect">Prospect</option>
-                          <option value="Active">Active</option>
-                          <option value="Inactive">Inactive</option>
-                        </>
-                      ) : (
-                        <>
-                          <option value="Active">Active</option>
-                          <option value="Inactive">Inactive</option>
-                        </>
-                      )}
-                    </select>
-                  ) : (
-                    <input
-                      required={[
-                        "name",
-                        "full_name",
-                        "employee_code",
-                        "email",
-                        "title",
-                        "type",
-                        "start_date",
-                        "end_date",
-                        "due_date",
-                      ].includes(key)}
-                      type={
-                        key.includes("date")
-                          ? "date"
-                          : key === "email"
-                            ? "email"
-                            : "text"
-                      }
-                      min={
-                        key === "due_date" && module === "tasks"
-                          ? getLocalDateString()
-                          : undefined
-                      }
-                      value={form[key] || ""}
-                      onChange={(event) =>
-                        setForm({ ...form, [key]: event.target.value })
-                      }
-                      className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
-                    />
-                  )}
-                </label>
-              ))}
+              {(fields[module] || [])
+                .filter(([key]) => !(module === 'tasks' && editing && key === 'status'))
+                .map(([key, label]) => (
+                  <label
+                    key={key}
+                    className={`block text-[14px] font-semibold text-[#514b60] ${key === 'description' || key === 'reason' ? 'sm:col-span-2' : ''}`}
+                  >
+                    {label}
+                    {key === 'description' || key === 'reason' ? (
+                      <textarea
+                        required={key === 'reason'}
+                        value={form[key] || ''}
+                        onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                        rows={3}
+                        className="mt-2 w-full rounded-xl border border-[#e9e6ef] bg-[#fcfbfd] p-3 text-[14px] font-normal text-[#393448] outline-none transition focus:border-[#bba9df] focus:ring-4 focus:ring-[#f3effa]"
+                      />
+                    ) : key === 'department_id' ? (
+                      <select
+                        value={form.department_id || ''}
+                        onChange={(event) =>
+                          setForm({ ...form, department_id: event.target.value })
+                        }
+                        className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
+                      >
+                        <option value="">Select department (optional)</option>
+                        {departments.map((department) => (
+                          <option key={department.id} value={department.id}>
+                            {department.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : key === 'assigned_to' ? (
+                      <select
+                        value={form.assigned_to || ''}
+                        onChange={(event) => setForm({ ...form, assigned_to: event.target.value })}
+                        className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
+                      >
+                        <option value="">Select employee</option>
+                        {employees.map((employee) => (
+                          <option key={employee.id} value={employee.id}>
+                            {employee.full_name} · {employee.department_name || 'No department'}
+                          </option>
+                        ))}
+                      </select>
+                    ) : key === 'priority' && module === 'tasks' ? (
+                      <select
+                        required
+                        value={form.priority || 'Medium'}
+                        onChange={(event) => setForm({ ...form, priority: event.target.value })}
+                        className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
+                      >
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Urgent">Urgent</option>
+                      </select>
+                    ) : key === 'status' ? (
+                      <select
+                        required
+                        value={
+                          form.status ||
+                          (module === 'tasks'
+                            ? 'To Do'
+                            : module === 'departments'
+                              ? 'Active'
+                              : 'Lead')
+                        }
+                        onChange={(event) => setForm({ ...form, status: event.target.value })}
+                        className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
+                      >
+                        {module === 'tasks' ? (
+                          <>
+                            <option value="To Do">To Do</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                          </>
+                        ) : module === 'customers' ? (
+                          <>
+                            <option value="Lead">Lead</option>
+                            <option value="Prospect">Prospect</option>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                          </>
+                        )}
+                      </select>
+                    ) : (
+                      <input
+                        required={[
+                          'name',
+                          'full_name',
+                          'employee_code',
+                          'email',
+                          'title',
+                          'type',
+                          'start_date',
+                          'end_date',
+                          'due_date',
+                        ].includes(key)}
+                        type={key.includes('date') ? 'date' : key === 'email' ? 'email' : 'text'}
+                        min={
+                          key === 'due_date' && module === 'tasks'
+                            ? getLocalDateString()
+                            : undefined
+                        }
+                        value={form[key] || ''}
+                        onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                        className="mt-2 h-11 w-full rounded-xl border border-[#e1e7eb] bg-white px-3 text-[14px] font-normal text-[#263942] shadow-sm outline-none transition hover:border-[#b9cbd0] focus:border-[#0E8798] focus:ring-4 focus:ring-[#e8f5f6]"
+                      />
+                    )}
+                  </label>
+                ))}
             </div>
             <div className="mt-7 flex flex-col-reverse gap-2 border-t border-[#f0eef4] pt-5 sm:flex-row sm:justify-end">
               <button
@@ -687,7 +648,7 @@ export default function ModulePage({ module }) {
                 Cancel
               </button>
               <button className="min-h-[42px] rounded-xl bg-[#0E8798] px-5 text-[14px] font-semibold text-white transition hover:bg-[#066879]">
-                {editing ? "Save changes" : "Create record"}
+                {editing ? 'Save changes' : 'Create record'}
               </button>
             </div>
           </form>
@@ -698,8 +659,7 @@ export default function ModulePage({ module }) {
           className="fixed inset-0 z-[70] grid place-items-center bg-[#1c1230]/50 p-4 backdrop-blur-[3px]"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget)
-              setShowReadOnlyNotice(false);
+            if (event.target === event.currentTarget) setShowReadOnlyNotice(false);
           }}
         >
           <div
@@ -711,16 +671,13 @@ export default function ModulePage({ module }) {
             <div className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 text-[#8066B2]">
               <LockKeyhole size={22} />
             </div>
-            <h2
-              id="readonly-title"
-              className="mt-4 text-xl font-bold text-[#172D35]"
-            >
+            <h2 id="readonly-title" className="mt-4 text-xl font-bold text-[#172D35]">
               Read-only test account
             </h2>
             <p className="mt-2 text-sm leading-6 text-[#647780]">
-              This is a test account, so you can explore OpsFlow but cannot
-              interact with task details or make changes. To get an account with
-              full permissions, contact the workspace owner:
+              This is a test account, so you can explore OpsFlow but cannot interact with task
+              details or make changes. To get an account with full permissions, contact the
+              workspace owner:
             </p>
             <a
               className="mt-4 block text-sm font-semibold text-[#7052A0]"
@@ -763,19 +720,12 @@ export default function ModulePage({ module }) {
             aria-describedby="delete-dialog-description"
             className="w-full max-w-[420px] rounded-[20px] border border-[#DFE8EA] bg-white p-6 shadow-[0_24px_70px_rgba(22,12,39,.22)]"
           >
-            <h2
-              id="delete-dialog-title"
-              className="mt-5 text-xl font-bold text-[#172D35]"
-            >
+            <h2 id="delete-dialog-title" className="mt-5 text-xl font-bold text-[#172D35]">
               Are you sure?
             </h2>
 
-            <p
-              id="delete-dialog-description"
-              className="mt-2 text-sm leading-6 text-[#647780]"
-            >
-              Are you sure you want to delete this record? This action cannot be
-              undone.
+            <p id="delete-dialog-description" className="mt-2 text-sm leading-6 text-[#647780]">
+              Are you sure you want to delete this record? This action cannot be undone.
             </p>
 
             <div className="mt-7 flex justify-end gap-3">
@@ -794,7 +744,7 @@ export default function ModulePage({ module }) {
                 onClick={remove}
                 className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#ff2424] px-5 text-sm font-semibold text-white transition hover:bg-[#ff0000] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {deleting ? "Deleting..." : "Delete"}
+                {deleting ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>

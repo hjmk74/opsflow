@@ -38,14 +38,11 @@ export function errorHandler(err, req, res, next) {
     });
   }
 
-  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500
-    ? err.status
-    : 500;
+  const status =
+    Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
 
   return res.status(status).json({
     success: false,
-    message: status === 500
-      ? 'An unexpected server error occurred.'
-      : err.message,
+    message: status === 500 ? 'An unexpected server error occurred.' : err.message,
   });
 }

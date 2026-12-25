@@ -52,7 +52,9 @@ if (process.env.NODE_ENV === 'production') {
     process.env.DB_SSL !== 'true' ||
     process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true'
   ) {
-    console.error('Production requires COOKIE_SECURE=true, HTTPS CLIENT_ORIGIN values, DB_SSL=true and disabled public-key retrieval.');
+    console.error(
+      'Production requires COOKIE_SECURE=true, HTTPS CLIENT_ORIGIN values, DB_SSL=true and disabled public-key retrieval.',
+    );
     process.exit(1);
   }
 }

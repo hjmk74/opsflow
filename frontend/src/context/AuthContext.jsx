@@ -51,8 +51,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const updateUser = (nextUser) =>
-    setUser((current) => ({ ...current, ...nextUser }));
+  const updateUser = (nextUser) => setUser((current) => ({ ...current, ...nextUser }));
 
   return (
     <AuthContext.Provider value={{ user, ready, login, logout, updateUser }}>

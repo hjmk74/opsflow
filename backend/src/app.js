@@ -16,16 +16,18 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .filter(Boolean);
 
 app.use(helmet());
-app.use(cors({
-  origin(origin, callback) {
-    // Non-browser clients such as health checks may omit Origin.
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    const error = new Error('Origin is not allowed by CORS');
-    error.status = 403;
-    return callback(error);
-  },
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Non-browser clients such as health checks may omit Origin.
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      const error = new Error('Origin is not allowed by CORS');
+      error.status = 403;
+      return callback(error);
+    },
+    credentials: true,
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
@@ -47,15 +49,20 @@ app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth', authLimiter, auth);
 app.get('/api/health', (_req, res) => res.json({ success: true, status: 'healthy' }));
 
-app.use('/api', authenticate, (req, res, next) => {
-  if (req.user.role === 'test_viewer' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    return res.status(403).json({
-      success: false,
-      message: 'This is a read-only test account. Contact the workspace owner for full access.',
-    });
-  }
-  return next();
-}, api);
+app.use(
+  '/api',
+  authenticate,
+  (req, res, next) => {
+    if (req.user.role === 'test_viewer' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return res.status(403).json({
+        success: false,
+        message: 'This is a read-only test account. Contact the workspace owner for full access.',
+      });
+    }
+    return next();
+  },
+  api,
+);
 
 app.use(notFound);
 app.use(errorHandler);

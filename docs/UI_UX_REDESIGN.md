@@ -9,16 +9,16 @@
 
 ## Design tokens
 
-| Token | Value |
-|---|---|
-| Sidebar | `#251447` |
-| Primary | `#7050C8` |
-| Primary hover | `#6040B5` |
+| Token            | Value     |
+| ---------------- | --------- |
+| Sidebar          | `#251447` |
+| Primary          | `#7050C8` |
+| Primary hover    | `#6040B5` |
 | Lavender surface | `#F0EBFA` |
-| App background | `#F7F7FB` |
-| Main text | `#25213A` |
-| Secondary text | `#77758A` |
-| Border | `#EAE8F0` |
+| App background   | `#F7F7FB` |
+| Main text        | `#25213A` |
+| Secondary text   | `#77758A` |
+| Border           | `#EAE8F0` |
 
 ## Implemented design work
 

@@ -3,6 +3,7 @@
 MySQL 8 schema is in `database/schema.sql`. The design separates identity, organizational structure, operational records, workflow history, notifications and audit activity.
 
 Core tables:
+
 - `users`, `roles`, `permissions`, `role_permissions`
 - `departments`, `employees`, `customers`
 - `tasks`, `task_comments`, `task_attachments`, `task_history`
