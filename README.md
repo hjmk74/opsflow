@@ -38,13 +38,7 @@ npm ci --prefix backend
 npm ci --prefix frontend
 ```
 
-5. Seed optional demo data only after setting `DEMO_SEED_PASSWORD` and `TEST_VIEWER_SEED_PASSWORD` (each at least 12 characters) in the backend environment:
-
-```bash
-npm run seed --prefix backend
-```
-
-6. Start the application:
+5. Start the application:
 
 ```bash
 npm run dev
