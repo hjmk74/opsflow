@@ -420,12 +420,10 @@ for (const [key, c] of Object.entries(tables)) {
           req.user.role === 'manager' &&
           Number(assignees[0].department_id) !== Number(req.user.department_id)
         ) {
-          return res
-            .status(403)
-            .json({
-              success: false,
-              message: 'You can only assign customers within your department.',
-            });
+          return res.status(403).json({
+            success: false,
+            message: 'You can only assign customers within your department.',
+          });
         }
         req.body.assigned_employee_id = assigneeId;
       }
@@ -803,12 +801,10 @@ for (const [key, c] of Object.entries(tables)) {
             const parsed = leaveRequestSchema.safeParse(candidate);
             if (!parsed.success) {
               await connection.rollback();
-              return res
-                .status(400)
-                .json({
-                  success: false,
-                  message: 'Provide a valid request type, date range and reason.',
-                });
+              return res.status(400).json({
+                success: false,
+                message: 'Provide a valid request type, date range and reason.',
+              });
             }
             await connection.query(
               "UPDATE leave_requests SET type=?,start_date=?,end_date=?,reason=? WHERE id=? AND status='Pending'",
