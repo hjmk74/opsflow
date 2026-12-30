@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import {
   Mail,
   ShieldCheck,
@@ -9,44 +9,16 @@ import {
   LockKeyhole,
   KeyRound,
   Monitor,
-  Save,
   UserRound,
   Clock3,
   AlertCircle,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
-import Toast from '../components/Toast';
+
 const prettyRole = (r) =>
   (r || 'employee').replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 export default function Profile() {
-  const { user, updateUser } = useAuth();
-  const isTestViewer = user?.role === 'test_viewer';
-  const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState(null);
+  const { user } = useAuth();
   const department = user?.department_name || 'Not assigned';
-  useEffect(() => {
-    setName(user?.name || '');
-    setEmail(user?.email || '');
-  }, [user?.name, user?.email]);
-  async function save(e) {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const { data } = await api.patch('/auth/me', { name, email });
-      updateUser(data.data.user);
-      setToast({ message: 'Your profile has been updated.' });
-    } catch (e) {
-      setToast({
-        type: 'error',
-        message: e.response?.data?.message || 'Could not update your profile.',
-      });
-    } finally {
-      setSaving(false);
-    }
-  }
   const initials = (user?.name || 'U')
     .split(' ')
     .slice(0, 2)
@@ -55,7 +27,6 @@ export default function Profile() {
     .toUpperCase();
   return (
     <div className="space-y-6">
-      <Toast toast={toast} onClose={() => setToast(null)} />
       <div className="of-profile-hero relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#5B3B86] via-[#8057B5] to-[#A17BD0] p-6 text-[#302044] shadow-xl shadow-violet-900/10 sm:p-8">
         <div className="absolute -right-10 -top-24 h-64 w-64 rounded-full border-[32px] border-white/[.06]" />
         <div className="absolute -bottom-24 right-1/3 h-52 w-52 rounded-full bg-violet-300/10 blur-3xl" />
@@ -71,7 +42,7 @@ export default function Profile() {
               {user?.name || 'Your profile'}
             </h1>
             <p className="mt-1 text-xs text-[#F5ECFF]/90">
-              Manage your personal information and account details.
+              View your account information and access details.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/20 bg-emerald-300/15 px-3 py-1 text-[10px] font-semibold text-emerald-100">
@@ -101,18 +72,18 @@ export default function Profile() {
                   <UserRound size={16} />
                 </span>
                 <h2 className="font-display text-base font-extrabold text-[#172D35]">
-                  Personal information
+                  Account information
                 </h2>
               </div>
               <p className="mt-2 text-[13px] text-slate-500">
-                Update the information associated with your account.
+                Your account details are displayed below and cannot be edited.
               </p>
             </div>
             <span className="hidden rounded-lg bg-violet-50 px-2.5 py-1.5 text-[9px] font-bold text-[#08798A] sm:inline-flex">
-              EDIT PROFILE
+              READ ONLY
             </span>
           </div>
-          <form onSubmit={save} className="space-y-5">
+          <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-[14px] font-semibold text-slate-700">
                 Full name <span className="text-rose-500">*</span>
@@ -121,10 +92,10 @@ export default function Profile() {
                   <input
                     required
                     maxLength={120}
-                    value={name}
-                    readOnly={isTestViewer}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-transparent text-[14px] font-medium text-[#2b2042] outline-none"
+                    value={user?.name || ''}
+                    readOnly
+                    aria-readonly="true"
+                    className="w-full cursor-not-allowed bg-transparent text-[14px] font-medium text-[#2b2042] outline-none" readOnly
                     placeholder="Your full name"
                   />
                 </div>
@@ -137,9 +108,9 @@ export default function Profile() {
                     type="email"
                     required
                     maxLength={190}
-                    value={email}
-                    readOnly={isTestViewer}
-                    onChange={(e) => setEmail(e.target.value)}
+                    value={user?.email || ''}
+                    readOnly
+                    aria-readonly="true"
                     className="w-full bg-transparent text-[14px] font-medium text-[#2b2042] outline-none"
                     placeholder="name@company.com"
                   />
@@ -165,22 +136,14 @@ export default function Profile() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-col-reverse justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
-              <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                <AlertCircle size={13} /> Role and department can only be changed by an
-                administrator.
-              </p>
-              {!isTestViewer && (
-                <button
-                  disabled={saving || (!name.trim() && !email.trim())}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0E8798] to-[#1599A8] px-5 py-3 text-[11px] font-bold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:shadow-violet-300 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <Save size={14} />
-                  {saving ? 'Saving changes...' : 'Save changes'}
-                </button>
-              )}
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[11px] leading-relaxed text-amber-800">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <p><strong>Account details are read-only.</strong> You cannot change your name, email address, or password from this account. Contact your system administrator if your details need to be updated.</p>
             </div>
-          </form>
+            <p className="border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+              Role and department are managed by the system administrator.
+            </p>
+          </div>
         </section>
         <div className="space-y-5">
           <section className="rounded-[22px] border border-[#ece8f5] bg-white p-5 shadow-[0_8px_30px_rgba(42,20,88,.045)]">
