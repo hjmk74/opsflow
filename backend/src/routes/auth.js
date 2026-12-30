@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import db from '../config/db.js';
 import { accessToken, refreshToken, hashRefreshToken, refreshTokenDays } from '../utils/tokens.js';
 import { authenticate } from '../middleware/auth.js';
-import { loginSchema, profileSchema } from '../validators/auth.js';
+import { loginSchema } from '../validators/auth.js';
 
 const r = Router();
 
@@ -222,65 +222,12 @@ r.post('/logout', async (req, res, next) => {
 
 r.get('/me', authenticate, (req, res) => res.json({ success: true, data: { user: req.user } }));
 
-r.patch('/me', authenticate, async (req, res, next) => {
-  try {
-    if (req.user.role === 'test_viewer') {
-      return res.status(403).json({
-        success: false,
-        message: 'This is a read-only test account.',
-      });
-    }
-
-    const parsed = profileSchema.safeParse(req.body || {});
-    if (!parsed.success) {
-      return res.status(400).json({
-        success: false,
-        message: 'Provide a valid name and email address.',
-      });
-    }
-    const { name, email } = parsed.data;
-
-    const connection = await db.getConnection();
-    try {
-      await connection.beginTransaction();
-      await connection.query('UPDATE users SET name=?,email=? WHERE id=?', [
-        name,
-        email,
-        req.user.id,
-      ]);
-      await connection.query('UPDATE employees SET full_name=?,email=? WHERE user_id=?', [
-        name,
-        email,
-        req.user.id,
-      ]);
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
-
-    const [rows] = await db.query(
-      `SELECT u.id,u.name,u.email,u.role,u.department_id,e.id employee_id,
-              d.name department_name
-       FROM users u
-       LEFT JOIN employees e ON e.user_id=u.id
-       LEFT JOIN departments d ON d.id=u.department_id
-       WHERE u.id=?`,
-      [req.user.id],
-    );
-    return res.json({ success: true, data: { user: rows[0] } });
-  } catch (error) {
-    if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({
-        success: false,
-        message: 'That email address is already in use',
-      });
-    }
-    return next(error);
-  }
-});
+r.patch('/me', authenticate, (_req, res) =>
+  res.status(403).json({
+    success: false,
+    message: 'Account details cannot be changed from the profile page. Contact your system administrator.',
+  }),
+);
 
 r.post('/forgot-password', (_req, res) =>
   res.status(501).json({
