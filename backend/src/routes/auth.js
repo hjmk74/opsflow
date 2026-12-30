@@ -225,7 +225,8 @@ r.get('/me', authenticate, (req, res) => res.json({ success: true, data: { user:
 r.patch('/me', authenticate, (_req, res) =>
   res.status(403).json({
     success: false,
-    message: 'Account details cannot be changed from the profile page. Contact your system administrator.',
+    message:
+      'Account details cannot be changed from the profile page. Contact your system administrator.',
   }),
 );
 

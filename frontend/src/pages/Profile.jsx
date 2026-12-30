@@ -138,7 +138,13 @@ export default function Profile() {
             </div>
             <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-[11px] leading-relaxed text-slate-700 dark:border-cyan-900/70 dark:bg-cyan-950/35 dark:text-cyan-100">
               <AlertCircle size={15} className="mt-0.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
-              <p><strong className="font-bold text-slate-900 dark:text-cyan-200">Account details are read-only.</strong> You cannot change your name, email address, or password from this account. Contact your system administrator if your details need to be updated.</p>
+              <p>
+                <strong className="font-bold text-slate-900 dark:text-cyan-200">
+                  Account details are read-only.
+                </strong>{' '}
+                You cannot change your name, email address, or password from this account. Contact
+                your system administrator if your details need to be updated.
+              </p>
             </div>
             <p className="border-t border-slate-100 pt-4 text-[11px] text-slate-500">
               Role and department are managed by the system administrator.
