@@ -87,7 +87,7 @@ export default function Profile() {
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-[14px] font-semibold text-slate-700">
                 Full name <span className="text-rose-500">*</span>
-                <div className="mt-2 flex h-11 items-center gap-2.5 rounded-xl border border-[#e9e5f1] bg-[#fcfbfe] px-3.5 transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-50">
+                <div className="mt-2 flex h-11 items-center gap-2.5 rounded-xl border border-[#e9e5f1] bg-[#fcfbfe] px-3.5 transition focus-within:border-violet-300 focus-within:ring-4 focus-within:ring-violet-50 dark:border-slate-600 dark:bg-slate-800/70">
                   <UserRound size={15} className="text-[#1599A8]" />
                   <input
                     required
@@ -95,7 +95,7 @@ export default function Profile() {
                     value={user?.name || ''}
                     readOnly
                     aria-readonly="true"
-                    className="w-full cursor-not-allowed bg-transparent text-[14px] font-medium text-[#2b2042] outline-none" readOnly
+                    className="w-full cursor-not-allowed bg-transparent text-[14px] font-medium text-[#2b2042] outline-none"
                     placeholder="Your full name"
                   />
                 </div>
@@ -111,7 +111,7 @@ export default function Profile() {
                     value={user?.email || ''}
                     readOnly
                     aria-readonly="true"
-                    className="w-full bg-transparent text-[14px] font-medium text-[#2b2042] outline-none"
+                    className="w-full cursor-not-allowed bg-transparent text-[14px] font-medium text-[#2b2042] outline-none dark:text-slate-100"
                     placeholder="name@company.com"
                   />
                 </div>
@@ -136,9 +136,9 @@ export default function Profile() {
                 </div>
               </div>
             </div>
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[11px] leading-relaxed text-amber-800">
-              <AlertCircle size={15} className="mt-0.5 shrink-0" />
-              <p><strong>Account details are read-only.</strong> You cannot change your name, email address, or password from this account. Contact your system administrator if your details need to be updated.</p>
+            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-[11px] leading-relaxed text-slate-700 dark:border-cyan-900/70 dark:bg-cyan-950/35 dark:text-cyan-100">
+              <AlertCircle size={15} className="mt-0.5 shrink-0 text-cyan-700 dark:text-cyan-300" />
+              <p><strong className="font-bold text-slate-900 dark:text-cyan-200">Account details are read-only.</strong> You cannot change your name, email address, or password from this account. Contact your system administrator if your details need to be updated.</p>
             </div>
             <p className="border-t border-slate-100 pt-4 text-[11px] text-slate-500">
               Role and department are managed by the system administrator.
