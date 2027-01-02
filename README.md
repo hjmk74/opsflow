@@ -14,12 +14,47 @@ OpsFlow is a full-stack operations and workflow management application built wit
 ## Repository structure
 
 ```text
-backend/       Express API, authentication, middleware, validation and demo seed
-frontend/      React application
-database/      MySQL bootstrap schema and versioned upgrade migrations
-docs/          API, database, architecture, QA and implementation documentation
+OpsFlow/
+├── .github/
+│   └── workflows/             # CI and formatting workflows
+├── backend/
+│   └── src/
+│       ├── config/            # Database connection
+│       ├── middleware/        # Authentication and error handling
+│       ├── routes/            # API and authentication routes
+│       ├── utils/              # Token utilities
+│       ├── validators/         # Request validation
+│       ├── app.js              # Express application setup
+│       ├── seed.js             # Demo data setup
+│       └── server.js           # API entry point
+├── database/
+│   ├── migrations/            # Versioned database updates
+│   └── schema.sql             # Database bootstrap schema
+├── docs/
+│   ├── API.md                 # API documentation
+│   ├── DATABASE.md            # Database documentation
+│   ├── IMPLEMENTATION_STATUS.md
+│   ├── PRODUCTION_DEPLOYMENT.md
+│   ├── PROJECT_STRUCTURE.md
+│   ├── QA_TEST_PLAN.md
+│   └── UI_UX_REDESIGN.md
+├── frontend/
+│   ├── public/                # Static public assets
+│   └── src/
+│       ├── components/        # Shared UI components
+│       ├── config/             # Workspace module configuration
+│       ├── context/            # Authentication and app state
+│       ├── layouts/            # Application layouts
+│       ├── pages/              # Dashboard, modules, profile and settings
+│       ├── services/           # API client
+│       ├── App.jsx             # Main application and routes
+│       ├── index.css           # Global styles
+│       └── main.jsx            # Frontend entry point
+├── .gitignore
+├── .prettierrc.json
+├── package.json               # Root development scripts
+└── README.md
 ```
-
 ## Requirements
 
 - Node.js 22 or newer
